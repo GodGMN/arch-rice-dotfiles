@@ -1,0 +1,51 @@
+#!/bin/sh
+# Materialise cliphist's image entries as real files, so the Quickshell
+# launcher's clipboard mode can show thumbnails instead of the raw
+# "[[ binary data ... ]]" placeholder that cliphist prints for them.
+#
+# Idempotent and incremental: an entry already on disk is skipped, so the
+# steady-state cost is one `cliphist list` and zero decodes. Only the first
+# run after a fresh history pays for the extraction.
+set -eu
+
+dir="${XDG_CACHE_HOME:-$HOME/.cache}/cliphist-thumbs"
+mkdir -p "$dir"
+
+live=$(mktemp)
+trap 'rm -f "$live"' EXIT
+
+# cliphist previews an image as: [[ binary data 5 MiB png 3320x2519 ]]
+# Field 5 is the format, which is all we need for the file extension --
+# Qt picks its loader from the extension first.
+cliphist list -preview-width 120 | awk -F'\t' '
+    $2 ~ /^\[\[ binary data / {
+        split($2, parts, " ")
+        print $1 "\t" parts[6]
+    }
+' > "$live"
+
+while IFS='	' read -r id fmt; do
+    [ -n "$id" ] || continue
+    case "$fmt" in
+        png|jpg|jpeg|gif|bmp|webp) ;;
+        *) fmt=png ;;
+    esac
+    out="$dir/$id.$fmt"
+    [ -s "$out" ] && continue
+    # Partial writes would be cached by Qt as a broken image forever, so
+    # build beside the target and rename into place only on success.
+    if cliphist decode "$id" > "$out.part" 2>/dev/null && [ -s "$out.part" ]; then
+        mv -f "$out.part" "$out"
+    else
+        rm -f "$out.part"
+    fi
+done < "$live"
+
+# Drop files whose entry has rolled off past cliphist's max-items cap,
+# otherwise this directory is the one unbounded thing in the setup.
+for file in "$dir"/*; do
+    [ -e "$file" ] || continue
+    base=${file##*/}
+    id=${base%.*}
+    grep -q "^$id	" "$live" || rm -f "$file"
+done

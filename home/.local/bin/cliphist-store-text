@@ -1,0 +1,12 @@
+#!/bin/sh
+# Text watcher for cliphist (started from ~/.config/hypr/hyprland.lua).
+# Browsers copying an image also offer text/x-moz-url etc. encoded as UTF-16;
+# with no text/plain offer, `wl-paste --type text` picks that and history fills
+# with "b□l□o□b□:..." entries. Drop any text offer containing NUL bytes.
+tmp=$(mktemp) || exit 0
+trap 'rm -f "$tmp"' EXIT
+cat >"$tmp"
+if [ "$(tr -d '\000' <"$tmp" | wc -c)" -ne "$(wc -c <"$tmp")" ]; then
+    exit 0
+fi
+exec cliphist store <"$tmp"

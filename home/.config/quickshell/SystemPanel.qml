@@ -1,0 +1,366 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+
+// theseus at a glance. CPU and GPU
+// are the two heroes: a load ring and a big temperature each, with their
+// memory (RAM, VRAM) as a thick bar underneath. Then the disk, and the last
+// ten minutes of load. Every thing keeps one colour across rings, bars and
+// graph, so nothing needs a legend to be told apart.
+Popover {
+    id: system
+    required property var shellState
+
+    open: shell.systemOpen
+    cardWidth: 620
+    cardHeight: layout.implicitHeight + 36
+
+    readonly property color cpuTone: Theme.accent
+    readonly property color gpuTone: "#5fc48a"
+    readonly property color memoryTone: "#b08ee8"
+    readonly property color diskTone: "#e3b363"
+
+    // Amber from 70 °C, red from 85 °C; below that a temperature is not news.
+    function temperatureTone(celsius) {
+        return celsius >= 85 ? Theme.critical : celsius >= 70 ? Theme.warn : Theme.text;
+    }
+    function gigabytes(mebibytes) { return (mebibytes / 1024).toFixed(1); }
+
+    // ---- Parts ------------------------------------------------------------
+
+    // (MeterBar.qml is the thick rounded bar used for memory and disk.)
+
+    // CPU or GPU: ring with the load, the temperature big beside it.
+    component Hero: Platter {
+        id: hero
+        property string label: ""
+        property string model: ""
+        property color tone: Theme.accent
+        property var load: null          // % or null when unknown
+        property int temperature: -1
+        property string extra: ""
+        property string memoryLabel: ""
+        property string memoryFigure: ""
+        property real memoryValue: 0
+        property color memoryTone: Theme.accent
+        // Inline components cannot see the panel's id, so the tone rule
+        // is repeated here rather than called on `system`.
+        readonly property color temperatureTone: temperature >= 85 ? Theme.critical
+            : temperature >= 70 ? Theme.warn : Theme.text
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        Layout.preferredHeight: heroColumn.implicitHeight + 32
+
+        ColumnLayout {
+            id: heroColumn
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+            spacing: 14
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Rectangle {
+                    Layout.alignment: Qt.AlignVCenter
+                    width: 8; height: 8; radius: 4
+                    color: hero.tone
+                }
+                Text {
+                    text: hero.label
+                    color: Theme.text
+                    font.family: Theme.fontSans; font.pixelSize: Theme.fontTitle; font.weight: Font.Bold
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: hero.model
+                    elide: Text.ElideRight
+                    color: Theme.textFaint
+                    font.family: Theme.fontSans; font.pixelSize: Theme.fontLabel
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 16
+                Item {
+                    Layout.preferredWidth: 96; Layout.preferredHeight: 96
+                    Ring {
+                        anchors.fill: parent
+                        value: hero.load
+                        tone: hero.tone
+                        thickness: 9
+                        glow: true
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        textFormat: Text.RichText
+                        text: hero.load === null ? "--"
+                            : hero.load + "<span style='font-size:13px; color:" + Theme.textDim + "'>%</span>"
+                        color: Theme.text
+                        font.family: Theme.fontSans; font.pixelSize: 26; font.weight: Font.ExtraBold
+                    }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Row {
+                        spacing: 5
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: ""   // thermometer
+                            color: Theme.textDim
+                            font.family: Theme.fontIcon; font.pixelSize: Theme.fontCaption
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "TEMP"
+                            color: Theme.textDim
+                            font.family: Theme.fontMono; font.pixelSize: Theme.fontCaption; font.letterSpacing: 1
+                        }
+                    }
+                    Text {
+                        textFormat: Text.RichText
+                        text: hero.temperature < 0 ? "--"
+                            : hero.temperature + "<span style='font-size:16px'>°C</span>"
+                        color: hero.temperatureTone
+                        font.family: Theme.fontSans; font.pixelSize: 34; font.weight: Font.ExtraBold
+                        Behavior on color { ColorAnimation { duration: Theme.durationEffects } }
+                    }
+                    Text {
+                        text: hero.extra
+                        color: Theme.textFaint
+                        font.family: Theme.fontMono; font.pixelSize: Theme.fontCaption
+                    }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 7
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        text: hero.memoryLabel
+                        color: Theme.textDim
+                        font.family: Theme.fontSans; font.pixelSize: Theme.fontLabel; font.weight: Font.DemiBold
+                    }
+                    Item { Layout.fillWidth: true }
+                    Text {
+                        text: hero.memoryFigure
+                        color: Theme.text
+                        font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel; font.weight: Font.DemiBold
+                    }
+                }
+                MeterBar { Layout.fillWidth: true; value: hero.memoryValue; tone: hero.memoryTone }
+            }
+        }
+    }
+
+    // ---- Body -------------------------------------------------------------
+
+    ColumnLayout {
+        id: layout
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
+        spacing: 10
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.bottomMargin: 4
+            spacing: 8
+            Text {
+                text: Icons.cpu
+                font.family: Theme.fontIcon; font.pixelSize: 12
+                color: Theme.accent
+            }
+            Text {
+                text: "SYSTEM"
+                color: Theme.accentText
+                font.family: Theme.fontMono; font.pixelSize: Theme.fontCaption; font.letterSpacing: 1.4
+            }
+            Item { Layout.fillWidth: true }
+            Text {
+                text: system.shellState.uptime.length > 0 ? "up " + system.shellState.uptime : ""
+                color: Theme.textFaint
+                font.family: Theme.fontMono; font.pixelSize: Theme.fontCaption
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            Hero {
+                label: "CPU"
+                model: "Ryzen 5 3600"
+                tone: system.cpuTone
+                load: system.shellState.cpuPercent
+                temperature: system.shellState.cpuTemperature
+                extra: {
+                    const load = (system.shellState.loadAverage || "").trim().split(/\s+/);
+                    return load.length >= 1 && load[0] ? "load " + load[0] : "";
+                }
+                memoryLabel: "RAM"
+                memoryFigure: system.shellState.memoryTotalGb > 0
+                    ? system.shellState.memoryUsedGb.toFixed(1) + " / " + Math.round(system.shellState.memoryTotalGb) + " GB" : "--"
+                memoryValue: system.shellState.memoryPercent
+                memoryTone: system.memoryTone
+            }
+            Hero {
+                label: "GPU"
+                model: "RTX 4070"
+                tone: system.gpuTone
+                load: system.shellState.gpuAvailable ? system.shellState.gpuPercent : null
+                temperature: system.shellState.gpuAvailable ? system.shellState.gpuTemperature : -1
+                extra: system.shellState.gpuAvailable ? Math.round(system.shellState.gpuPower) + " W" : ""
+                memoryLabel: "VRAM"
+                memoryFigure: system.shellState.gpuAvailable
+                    ? system.gigabytes(system.shellState.gpuMemoryUsed) + " / "
+                      + Math.round(system.shellState.gpuMemoryTotal / 1024) + " GB" : "--"
+                memoryValue: system.shellState.gpuMemoryPercent
+                memoryTone: system.memoryTone
+            }
+        }
+
+        // ---- Disk ----
+        Platter {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 52
+            RowLayout {
+                anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
+                spacing: 12
+                Text {
+                    text: ""   // hdd
+                    color: system.diskTone
+                    font.family: Theme.fontIcon; font.pixelSize: 14
+                }
+                Text {
+                    text: "Disk"
+                    color: Theme.textDim
+                    font.family: Theme.fontSans; font.pixelSize: Theme.fontLabel; font.weight: Font.DemiBold
+                }
+                MeterBar {
+                    Layout.fillWidth: true
+                    value: system.shellState.diskPercent
+                    tone: system.diskTone
+                }
+                Text {
+                    text: (system.shellState.diskDetail || "--").replace(/G\b/g, "").replace(" of ", " / ") + " GB"
+                    color: Theme.text
+                    font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel
+                }
+                Row {
+                    visible: system.shellState.diskTemperature >= 0
+                    spacing: 4
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: ""
+                        color: Theme.textDim
+                        font.family: Theme.fontIcon; font.pixelSize: 12
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: system.shellState.diskTemperature + "°"
+                        color: system.temperatureTone(system.shellState.diskTemperature)
+                        font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel; font.weight: Font.DemiBold
+                    }
+                }
+            }
+        }
+
+        // ---- Load graph: CPU and GPU, last 10 min ----
+        Platter {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 140
+
+            RowLayout {
+                id: graphHeader
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+                spacing: 8
+                Text {
+                    text: "Last 10 min"
+                    color: Theme.text
+                    font.family: Theme.fontSans; font.pixelSize: Theme.fontLabel; font.weight: Font.DemiBold
+                }
+                Item { Layout.fillWidth: true }
+                Rectangle { width: 12; height: 4; radius: 2; color: system.cpuTone; Layout.alignment: Qt.AlignVCenter }
+                Text {
+                    text: "CPU"
+                    color: Theme.textDim
+                    font.family: Theme.fontMono; font.pixelSize: Theme.fontCaption
+                }
+                Rectangle { width: 12; height: 4; radius: 2; color: system.gpuTone; Layout.alignment: Qt.AlignVCenter; Layout.leftMargin: 6 }
+                Text {
+                    text: "GPU"
+                    color: Theme.textDim
+                    font.family: Theme.fontMono; font.pixelSize: Theme.fontCaption
+                }
+            }
+
+            Canvas {
+                id: loadGraph
+                anchors { left: parent.left; right: parent.right; top: graphHeader.bottom; bottom: parent.bottom }
+                anchors.margins: 14
+                anchors.topMargin: 10
+
+                // 240 raw samples of 2.5 s jitter like a saw blade. Average
+                // them into buckets of 6 (15 s) and draw a curve through the
+                // midpoints: the shape of the last ten minutes, not the noise.
+                readonly property int bucket: 6
+                function averaged(samples) {
+                    const points = [];
+                    const offset = 240 - samples.length;
+                    for (let start = 0; start < samples.length; start += bucket) {
+                        const slice = samples.slice(start, start + bucket);
+                        const mean = slice.reduce((sum, value) => sum + value, 0) / slice.length;
+                        const middle = offset + start + (slice.length - 1) / 2;
+                        points.push({ x: width * middle / 239, y: height - Math.min(100, mean) / 100 * (height - 2) - 1 });
+                    }
+                    return points;
+                }
+                function trace(context, points) {
+                    context.moveTo(points[0].x, points[0].y);
+                    for (let index = 1; index < points.length - 1; index++) {
+                        const midX = (points[index].x + points[index + 1].x) / 2;
+                        const midY = (points[index].y + points[index + 1].y) / 2;
+                        context.quadraticCurveTo(points[index].x, points[index].y, midX, midY);
+                    }
+                    const last = points[points.length - 1];
+                    context.lineTo(last.x, last.y);
+                }
+                function plot(context, samples, tone) {
+                    if (samples.length < bucket * 2) return;
+                    const points = averaged(samples);
+                    context.beginPath();
+                    trace(context, points);
+                    context.lineTo(points[points.length - 1].x, height);
+                    context.lineTo(points[0].x, height);
+                    context.closePath();
+                    const fill = context.createLinearGradient(0, 0, 0, height);
+                    fill.addColorStop(0, Theme.alpha(tone, 0.32));
+                    fill.addColorStop(1, Theme.alpha(tone, 0.02));
+                    context.fillStyle = fill;
+                    context.fill();
+                    context.beginPath();
+                    trace(context, points);
+                    context.strokeStyle = tone;
+                    context.lineWidth = 2.2;
+                    context.lineJoin = "round";
+                    context.lineCap = "round";
+                    context.stroke();
+                }
+                onPaint: {
+                    const context = getContext("2d");
+                    context.clearRect(0, 0, width, height);
+                    plot(context, system.shellState.gpuHistory, system.gpuTone);
+                    plot(context, system.shellState.cpuHistory, system.cpuTone);
+                }
+                Connections {
+                    target: system.shellState
+                    function onCpuHistoryChanged() { if (system.open) loadGraph.requestPaint(); }
+                    function onGpuHistoryChanged() { if (system.open) loadGraph.requestPaint(); }
+                }
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+            }
+        }
+    }
+    onOpenChanged: if (open) loadGraph.requestPaint()
+}

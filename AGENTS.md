@@ -90,4 +90,11 @@ whatever it replaces into `~/.dotfiles-backup/<date>/`.
    switching re-tints everything. If Quickshell misbehaves, run `qs` in a
    terminal and read the errors (usually a missing Qt6 module package).
 
+**Trying it before logging in.** `~/.local/bin/hypr-nested-test` runs the
+whole desktop in a window inside the session you are in, in its own systemd
+scope and D-Bus session; `systemctl --user stop hypr-nested.scope` ends it.
+Don't start `Hyprland` straight from another session's terminal to test:
+Hyprland imports its DISPLAY, WAYLAND_DISPLAY, PATH and XDG_DATA_DIRS into
+the host session's systemd/D-Bus activation environment.
+
 Undo: copy the files back from `~/.dotfiles-backup/<date>/` into `$HOME`.

@@ -262,7 +262,9 @@ hl.on("hyprland.start", function()
     -- not ready yet at daemon start) stay black -- which is how DP-3/DP-4
     -- ended up blank. Restore the cached per-output wallpapers once the
     -- daemon is up; monitor.added below covers hotplugs after that.
-    hl.exec_cmd("sh -c 'sleep 1; awww restore'")
+    -- wallpaper-restore falls back to re-applying the current theme when the
+    -- cache is empty or stale, which otherwise left the screen black.
+    hl.exec_cmd("/home/sergio/.local/bin/wallpaper-restore")
     -- XWayland primary = Ozone 1440p, so Wine/Proton games default to it.
     hl.exec_cmd("/home/sergio/.local/bin/xwayland-primary")
 end)

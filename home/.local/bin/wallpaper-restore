@@ -1,0 +1,11 @@
+#!/bin/sh
+# Hyprland autostart: repaint the wallpaper from awww's cache. If the cache
+# is empty (first login after install) or points at a file that no longer
+# exists (a theme or wallpaper was renamed), `awww restore` leaves the screen
+# black, so re-apply the theme kitty's link points at instead.
+sleep 1
+awww restore >/dev/null 2>&1
+awww query 2>/dev/null | grep -q 'image:' && exit 0
+theme=$(basename "$(dirname "$(readlink -f "$HOME/.config/kitty/current-theme.conf")")" 2>/dev/null)
+[ -n "$theme" ] && [ -d "$HOME/.config/theme-switcher/themes/$theme" ] || exit 0
+exec "$HOME/.config/theme-switcher/switch-theme.sh" "$theme"

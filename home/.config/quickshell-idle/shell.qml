@@ -192,10 +192,15 @@ Scope {
     // Keep the display-off and lock timers active on AC, but do not suspend
     // the machine there (a desktop with no battery counts as AC). The state is read from the kernel power-supply API so
     // a fully charged battery still counts as plugged in.
+    // Supplies with scope=Device (a Bluetooth mouse or keyboard, headphones)
+    // are a peripheral's battery, not the machine's: counting them made a
+    // desktop with a wireless mouse look like a laptop on battery, so it
+    // suspended after 10 minutes idle.
     Process {
         id: powerProcess
         command: ["sh", "-c",
             "ac=0; bat=0; for dir in /sys/class/power_supply/*; do [ -d \"$dir\" ] || continue; " +
+            "[ \"$(cat \"$dir/scope\" 2>/dev/null)\" = Device ] && continue; " +
             "type=$(cat \"$dir/type\" 2>/dev/null); [ \"$type\" = Battery ] && { bat=1; continue; }; " +
             "[ \"$(cat \"$dir/online\" 2>/dev/null)\" = 1 ] && ac=1; done; [ $bat = 0 ] && ac=1; printf '%s\\n' \"$ac\""]
         running: true

@@ -850,6 +850,7 @@ Scope {
         command: ["sh", "-c",
             "energy=0; full=0; charge_rate=0; discharge_rate=0; status=Unknown; ac=0; " +
             "for dir in /sys/class/power_supply/*; do [ -d \"$dir\" ] || continue; " +
+            "[ \"$(cat \"$dir/scope\" 2>/dev/null)\" = Device ] && continue; " +
             "type=$(cat \"$dir/type\" 2>/dev/null); " +
             "if [ \"$type\" != Battery ]; then [ \"$(cat \"$dir/online\" 2>/dev/null)\" = 1 ] && ac=1; continue; fi; " +
             "[ \"$(cat \"$dir/present\" 2>/dev/null || echo 1)\" = 1 ] || continue; name=${dir##*/}; " +

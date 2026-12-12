@@ -1,10 +1,10 @@
 # Nuestro Arch: dotfiles del escritorio
 
-Instantánea (6 de diciembre de 2026) del escritorio de **theseus**: Hyprland
-con config en Lua y un shell entero en Quickshell (barra, launcher, paneles,
-notificaciones, OSD, bloqueo), con un cambiador de temas que lo re-tiñe todo a
-la vez. No se mantiene: es una foto de cómo estaba ese día, para que te lo
-montes y lo hagas tuyo.
+Instantánea (actualizada el 12 de diciembre de 2026; la primera es del 6) del
+escritorio de **theseus**: Hyprland con config en Lua y un shell entero en
+Quickshell (barra, launcher, paneles, notificaciones, OSD, bloqueo), con un
+cambiador de temas que lo re-tiñe todo a la vez. Se refresca de vez en cuando,
+pero es una foto: te lo montas y lo haces tuyo.
 
 **La guía está en https://arch.perrocarril.com**: qué es cada cosa, qué
 adaptar y las reglas del estilo.

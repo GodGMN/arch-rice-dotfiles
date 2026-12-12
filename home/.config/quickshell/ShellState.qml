@@ -319,7 +319,7 @@ Scope {
             "/home/sergio/.config/quickshell-lock"
         ]);
         else if (action === "suspend") Quickshell.execDetached(["systemctl", "suspend"]);
-        else if (action === "logout") Quickshell.execDetached(["hyprctl", "dispatch", "exit"]);
+        else if (action === "logout") Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.exit()"]);
         else if (action === "restart") Quickshell.execDetached(["systemctl", "reboot"]);
         else if (action === "poweroff") Quickshell.execDetached(["systemctl", "poweroff"]);
     }
@@ -406,8 +406,31 @@ Scope {
         return true;
     }
 
+    // Arrival time per notification id (ms), for the centre's timestamps.
+    // The freedesktop spec carries no timestamp, so the shell stamps it; the
+    // map is a PersistentProperties so the times survive shell reloads
+    // along with the carried-over notifications. Pruned to live ids on add.
+    PersistentProperties {
+        id: notificationClock
+        reloadableId: "notificationArrivals"
+        // A string, not a var: a JS object cannot cross into the new engine.
+        property string arrivalsJson: "{}"
+    }
+    readonly property var notificationArrivals: JSON.parse(notificationClock.arrivalsJson)
+    function notificationArrival(notification) {
+        return notification ? (notificationArrivals[notification.id] || 0) : 0;
+    }
+
     function addNotification(notification) {
         notification.tracked = true;
+        const arrivals = {};
+        for (const live of trackedNotifications.values) {
+            const at = notificationArrivals[live.id];
+            if (at) arrivals[live.id] = at;
+        }
+        if (!arrivals[notification.id] && !notification.lastGeneration)
+            arrivals[notification.id] = Date.now();
+        notificationClock.arrivalsJson = JSON.stringify(arrivals);
         // Quickshell re-emits carried-over notifications after a reload. Keep
         // them in the centre, but do not show them as fresh toasts.
         if (notification.lastGeneration) return;
@@ -850,6 +873,7 @@ Scope {
         command: ["sh", "-c",
             "energy=0; full=0; charge_rate=0; discharge_rate=0; status=Unknown; ac=0; " +
             "for dir in /sys/class/power_supply/*; do [ -d \"$dir\" ] || continue; " +
+            // scope=Device = a peripheral's battery (mouse, headset): not the machine's.
             "[ \"$(cat \"$dir/scope\" 2>/dev/null)\" = Device ] && continue; " +
             "type=$(cat \"$dir/type\" 2>/dev/null); " +
             "if [ \"$type\" != Battery ]; then [ \"$(cat \"$dir/online\" 2>/dev/null)\" = 1 ] && ac=1; continue; fi; " +
@@ -1009,7 +1033,49 @@ Scope {
     Timer { interval: 2500; running: true; repeat: true; onTriggered: root.refreshMetrics() }
     Timer { interval: 60000; running: true; repeat: true; onTriggered: root.saveBatteryBaseline() }
 
-    // ---- theseus desktop: connectivity, GPU, updates, local model ---------
+    // ---- Hardware: which parts this machine has -----------------------------
+    // One tree for both machines: theseus (desktop: RTX 4070, local model, cable)
+    // and knossos (ThinkPad T480: batteries, Wi-Fi, backlight). Read once at
+    // start; the bar and panels show only what exists here.
+    //   hasSystemBattery: a Battery power_supply whose scope is not "Device"
+    //                     (wireless mice/headsets expose Device batteries).
+    property bool hasSystemBattery: false
+    property bool hasWifi: false
+    property bool hasBacklight: false
+    property bool hasNvidia: false
+    property bool hasLocalModel: false
+    property bool hardwareKnown: false
+    // Short CPU name for the System panel: "Ryzen 5 3600", "Core i5-8250U".
+    property string cpuModel: ""
+    Process {
+        id: hardwareProcess
+        running: true
+        command: ["sh", "-c",
+            "bat=0; for d in /sys/class/power_supply/*; do [ \"$(cat \"$d/type\" 2>/dev/null)\" = Battery ] || continue; " +
+            "[ \"$(cat \"$d/scope\" 2>/dev/null)\" = Device ] || bat=1; done; " +
+            "wifi=0; for n in /sys/class/net/*; do [ -d \"$n/wireless\" ] && wifi=1; done; " +
+            "bl=0; for b in /sys/class/backlight/*; do [ -e \"$b\" ] && bl=1; done; " +
+            "nv=0; command -v nvidia-smi >/dev/null 2>&1 && nv=1; " +
+            "lm=0; [ -e \"$HOME/.config/systemd/user/tintero-qwen4.socket\" ] && lm=1; " +
+            "echo \"$bat $wifi $bl $nv $lm\"; grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2-"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = text.trim().split("\n");
+                const flags = lines[0].split(" ");
+                root.cpuModel = (lines[1] || "")
+                    .replace(/\((R|TM)\)/g, "").replace(/\s+CPU\s+@.*$/, "")
+                    .replace(/\s+\d+-Core Processor$/, "").replace(/^\s*(AMD|Intel)\s+/, "").trim();
+                root.hasSystemBattery = flags[0] === "1";
+                root.hasWifi = flags[1] === "1";
+                root.hasBacklight = flags[2] === "1";
+                root.hasNvidia = flags[3] === "1";
+                root.hasLocalModel = flags[4] === "1";
+                root.hardwareKnown = true;
+            }
+        }
+    }
+
+    // ---- Connectivity, GPU, updates, local model ---------------------------
 
     // NetworkManager's own Internet check (NCSI-style: it fetches
     // ping.archlinux.org/nm-check.txt every 60 s and on every network change).
@@ -1033,14 +1099,15 @@ Scope {
 
     // Temperatures, in whole °C; -1 until read or when the sensor is missing.
     // hwmon numbers are not stable across boots, so sensors are found by name:
-    // k10temp's Tctl for the Ryzen, the NVMe's Composite for the disk.
+    // k10temp's Tctl for the Ryzen (theseus), coretemp's Package for the
+    // Intel (T480), the NVMe's Composite for the disk.
     property int cpuTemperature: -1
     property int diskTemperature: -1
     Process {
         id: temperatureProcess
         command: ["sh", "-c",
             "for h in /sys/class/hwmon/hwmon*; do case $(cat \"$h/name\" 2>/dev/null) in " +
-            "k10temp) printf 'cpu %s\\n' \"$(cat \"$h/temp1_input\")\" ;; " +
+            "k10temp|coretemp) printf 'cpu %s\\n' \"$(cat \"$h/temp1_input\")\" ;; " +
             "nvme) printf 'disk %s\\n' \"$(cat \"$h/temp1_input\")\" ;; esac; done"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -1056,7 +1123,8 @@ Scope {
     }
 
     // RTX 4070. One long-lived nvidia-smi streaming a CSV line every 2.5 s,
-    // instead of spawning it on every metrics tick.
+    // instead of spawning it on every metrics tick. Only where nvidia-smi
+    // exists (not on the T480's Intel GPU).
     property bool gpuAvailable: false
     property int gpuPercent: 0
     property real gpuMemoryUsed: 0      // MiB
@@ -1067,7 +1135,7 @@ Scope {
     property var gpuHistory: []
     Process {
         id: gpuProcess
-        running: true
+        running: root.hasNvidia
         command: ["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw",
                   "--format=csv,noheader,nounits", "-lms", "2500"]
         stdout: SplitParser {
@@ -1089,24 +1157,34 @@ Scope {
         // Driver reloads and suspend can kill it; come back on our own.
         onExited: gpuRestart.restart()
     }
-    Timer { id: gpuRestart; interval: 10000; onTriggered: gpuProcess.running = true }
+    Timer { id: gpuRestart; interval: 10000; onTriggered: if (root.hasNvidia) gpuProcess.running = true }
 
-    // Pending updates: checkupdates syncs a throwaway copy of the sync
-    // databases (never the real ones, so no partial-upgrade risk); yay -Qua
-    // asks the AUR. Hourly, plus 90 s after login. -1 means not known yet.
+    // Pending updates via update-guard (not included): checkupdates (throwaway copy of the sync DBs,
+    // never -Sy on the real ones) + yay -Qua, plus days since the last full
+    // upgrade and action-required Arch news. The badge only shows once an
+    // update is due (7 days, or such news), so it does not invite
+    // updating several times a day. -1 means not known yet.
     property int updatesRepo: -1
     property int updatesAur: -1
     readonly property int updatesTotal: Math.max(0, updatesRepo) + Math.max(0, updatesAur)
+    property bool updatesDue: false
+    property real updatesDays: -1
+    property var updatesNews: []
     property bool updating: false
     function refreshUpdates() { if (!updatesProcess.running) updatesProcess.running = true; }
     Process {
         id: updatesProcess
-        command: ["sh", "-c", "checkupdates 2>/dev/null | wc -l; yay -Qua 2>/dev/null | wc -l"]
+        command: ["/home/sergio/.local/bin/update-guard", "status"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const counts = text.trim().split("\n").map(line => parseInt(line));
-                if (!isNaN(counts[0])) root.updatesRepo = counts[0];
-                if (!isNaN(counts[1])) root.updatesAur = counts[1];
+                try {
+                    const s = JSON.parse(text);
+                    root.updatesRepo = s.repo;
+                    root.updatesAur = s.aur;
+                    root.updatesDue = !!s.due;
+                    root.updatesDays = s.days === null ? -1 : s.days;
+                    root.updatesNews = s.news || [];
+                } catch (e) {}
             }
         }
     }
@@ -1120,8 +1198,10 @@ Scope {
     }
     Process {
         id: updateProcess
+        // update-guard holds back AUR updates younger than 48 h or that look
+        // tampered with, then runs yay -Syu --ignore <held>.
         command: ["kitty", "--title", "System update", "sh", "-c",
-                  "yay; echo; printf 'Done. Press Enter to close.'; read _"]
+                  "update-guard run; echo; printf 'Listo. Pulsa Enter para cerrar.'; read _"]
         onExited: { root.updating = false; root.refreshUpdates(); }
     }
 
@@ -1152,7 +1232,7 @@ Scope {
         }
     }
     Timer {
-        interval: 3000; running: true; repeat: true; triggeredOnStart: true
+        interval: 3000; running: root.hasLocalModel; repeat: true; triggeredOnStart: true
         onTriggered: root.refreshLocalModel()
     }
     // Off: nobody can wake it (socket disabled and stopped, engine unloaded).

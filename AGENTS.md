@@ -3,8 +3,9 @@
 You are helping a person put this Hyprland + Quickshell desktop on **their**
 Arch Linux machine. The full guide (Spanish) is https://arch.perrocarril.com:
 read it first, especially «Paquetes», «Archivos y qué adaptar», «Hyprland» and
-«El estilo». Talk to the person in their language. This repo is a frozen
-snapshot of the owner's desktop ("theseus"); adapt it, don't expect updates.
+«El estilo». Talk to the person in their language. This repo is a
+snapshot of the owner's desktop ("theseus"), refreshed now and then (last:
+12 Dec 2026); adapt it rather than tracking it.
 
 Ground rules: ask before every `sudo` command and before anything that
 overwrites their config; never delete their files; `install.sh` backs up
@@ -55,14 +56,18 @@ whatever it replaces into `~/.dotfiles-backup/<date>/`.
    - The robot (local model) button in `Bar.qml` drives owner systemd units.
    - The mail icon in the bar (Thunderbird + `mail-toggle`), and the Cutout
      Cam and Dictation tiles in `SettingsPanel.qml`.
-   - `SystemPanel.qml` labels "Ryzen 5 3600" / "RTX 4070" and reads CPU temp
-     from `k10temp` and the GPU via `nvidia-smi`: adapt for Intel/AMD GPUs.
-   - The network panel is wired-only (Ethernet + VPN + Bluetooth); on Wi-Fi
-     it shows no network list.
-   - On a laptop: `ShellState.qml` still carries a battery power policy with
-     no UI in this variant (switches the power profile to performance on AC
-     via `busctl`, dims the screen at ≤15 % battery). Tell them; remove it if
-     they don't want it.
+   - `SystemPanel.qml` reads the CPU name and temperature itself (`k10temp`
+     or `coretemp`). Its second tile is the GPU (labelled "RTX 4070", read
+     via `nvidia-smi`) on a machine without a battery, or the battery on a
+     laptop: adapt the GPU tile for Intel/AMD GPUs.
+   - The network panel lists Wi-Fi networks only where there is a Wi-Fi
+     card; otherwise it shows Ethernet, VPN and Bluetooth.
+   - On a laptop: `ShellState.qml` applies a battery power policy (power
+     profile per AC/battery via `busctl`, dims the screen at ≤15 %), with a
+     power-profile row in the System panel. Tell them; remove it if they
+     don't want it.
+   - The cube button (Contention Box) only shows where the owner's
+     `torboxd.service` exists; elsewhere it stays hidden.
 6. **Apply a theme**: `~/.config/theme-switcher/switch-theme.sh Catppuccin`.
    Tell them first what it touches, all inside their `$HOME` unless noted:
    links the kitty/hypr/tmux theme files; sets GTK theme, icons and

@@ -18,7 +18,9 @@ if host == "theseus" then
     -- matches the 24" 1080p screens physically; logical width 2048), Acer top
     -- right, 4th screen (HDMI) bottom right.
     hl.monitor({ output = "desc:BNQ ZOWIE XL LCD <serial>", mode = "1920x1080@144", position = "0x108", scale = 1, transform = 3 })
-    hl.monitor({ output = "desc:WAM OZDSP27IPS", mode = "2560x1440@144", position = "1080x696", scale = 1.25 })
+    -- vrr = 2: FreeSync/G-Sync only while a window is fullscreen (games). The
+    -- Ozone is the only VRR-capable screen (DRM vrr_capable=1). See displays.md.
+    hl.monitor({ output = "desc:WAM OZDSP27IPS", mode = "2560x1440@144", position = "1080x696", scale = 1.25, vrr = 2 })
     hl.monitor({ output = "desc:Acer Technologies EK240Y <serial>", mode = "1920x1080@75", position = "3128x0", scale = 1 })
     hl.monitor({ output = "HDMI-A-1", mode = "1024x768@85", position = "3128x1080", scale = 1 })
     hl.env("LIBVA_DRIVER_NAME", "nvidia")
@@ -31,6 +33,9 @@ end
 hl.env("XCURSOR_SIZE", "24")
 hl.env("WLR_NO_HARDWARE_CURSORS", "1")
 hl.env("QT_QPA_PLATFORMTHEME", "qt5ct")
+-- Quickshell is Qt6 and there is no qt6ct: without this it sees only hicolor
+-- icons (notification icons, launcher). Match the GTK theme.
+hl.env("QS_ICON_THEME", "Papirus-Dark")
 -- Japanese input (fcitx5 + Mozc). On Wayland, GTK talks to fcitx5 over the
 -- text-input protocol on its own, so GTK_IM_MODULE is deliberately NOT set --
 -- setting it forces the legacy im-module path and fcitx5 warns about it.
@@ -339,6 +344,15 @@ hl.window_rule({
     opacity = "0.95 0.95",
 })
 
+-- Centro de control: ventana flotante centrada.
+hl.window_rule({
+    name = "control-center",
+    match = { class = "^control-center$" },
+    float = true,
+    size = "1180 780",
+    center = true,
+})
+
 hl.window_rule({
     name = "calculadora",
     match = { title = "Calculadora" },
@@ -352,6 +366,26 @@ hl.window_rule({
     float = true,
     size = "750 400",
     move = "1100 60",
+})
+
+-- Anything fullscreen (a game, a video) keeps the screens on and the session
+-- unlocked: Hyprland holds an idle inhibitor while the window is fullscreen,
+-- and quickshell-idle's IdleMonitors respect inhibitors. Needed because gamepad
+-- input never reaches the compositor and Proton/XWayland games' screensaver
+-- inhibit requests go nowhere.
+hl.window_rule({
+    name = "fullscreen-idle-inhibit",
+    match = { class = ".*" },
+    idle_inhibit = "fullscreen",
+})
+
+-- Browsers never get VRR. With vrr = 2 on the Ozone, fullscreen video (24/30
+-- fps) dropped the IPS panel into low-refresh FreeSync and it flickered at the
+-- edges. Games keep VRR.
+hl.window_rule({
+    name = "browser-no-vrr",
+    match = { class = "^(helium|chromium|brave-browser|firefox|zen)$" },
+    no_vrr = true,
 })
 
 hl.window_rule({
@@ -374,12 +408,12 @@ hl.window_rule({
     move = "50 75",
 })
 
--- Cutout Cam's control panel: a Brave app window
--- (`brave --app=http://127.0.0.1:8710/`) parked on special:cutoutcam, so
+-- Cutout Cam's control panel: a Helium app window
+-- (`helium-browser --app=http://127.0.0.1:8710/`) parked on special:cutoutcam, so
 -- the owner's cutout-cam-panel script (not included) shows and hides it.
 hl.window_rule({
     name = "cutout-cam-panel",
-    match = { class = "^brave-127\\.0\\.0\\.1.*" },
+    match = { class = ".*-127\\.0\\.0\\.1__.*" },
     float = true,
     size = "1240 900",
     center = true,

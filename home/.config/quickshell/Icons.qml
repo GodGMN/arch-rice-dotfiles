@@ -44,10 +44,12 @@ Singleton {
     readonly property string check: "\uf00c"
     readonly property string chevron: "\uf054"
     readonly property string plug: "\uf1e6"
+    readonly property string mouse: "\uf87c"   // nf-md-mouse (Nerd Fonts v2 MDI)
     readonly property string play: "\uf04b"
     readonly property string pause: "\uf04c"
     readonly property string next: "\uf051"
     readonly property string previous: "\uf048"
+    readonly property string music: "\uf001"
     readonly property string bluetooth: "\uf293"
     readonly property string close: "\uf00d"
     readonly property string spinner: "\uf110"
@@ -60,6 +62,7 @@ Singleton {
     readonly property string calculator: "\uf1ec"
     // Material Design glyphs live above U+FFFF, out of reach of "\uXXXX".
     readonly property string localModel: String.fromCodePoint(0xf06a9)   // robot
+    readonly property string contentionBox: ""   // cube: Contention Box machines
     readonly property string code: "\ue7a3"
     readonly property string rocket: "\uf135"
     readonly property string clock: "\uf017"

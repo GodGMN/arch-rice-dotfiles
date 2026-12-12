@@ -66,6 +66,15 @@ Singleton {
     readonly property string code: "\ue7a3"
     readonly property string rocket: "\uf135"
     readonly property string clock: "\uf017"
+    readonly property string smile: "\uf118"
+    readonly property string hand: "\uf256"
+    readonly property string paw: "\uf1b0"
+    readonly property string cutlery: "\uf0f5"
+    readonly property string plane: "\uf072"
+    readonly property string football: "\uf1e3"
+    readonly property string bulb: "\uf0eb"
+    readonly property string heart: "\uf004"
+    readonly property string flag: "\uf024"
     readonly property string info: "\uf05a"
 
     readonly property var batterySteps: ["\uf244", "\uf243", "\uf242", "\uf241", "\uf240"]

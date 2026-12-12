@@ -168,6 +168,14 @@ hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("qs ipc call shell launcher"))
 hl.bind("ALT + SPACE", hl.dsp.exec_cmd("qs ipc call shell calculator"))
 hl.bind(mainMod .. " + CTRL + R", function() tilingRecovery.manual() end)
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("qs ipc call shell clipboard"))
+-- Remember the target before the picker takes keyboard focus. Coordinates
+-- are logical, relative to the output, including at fractional scales.
+hl.bind(mainMod .. " + period", function()
+    local p, m, w = hl.get_cursor_pos(), hl.get_active_monitor(), hl.get_active_window()
+    local x = p and m and math.floor(p.x - m.x) or -1
+    local y = p and m and math.floor(p.y - m.y) or -1
+    hl.exec_cmd(("qs ipc call shell emojiAt %d %d %s"):format(x, y, w and w.address or "none"))
+end)
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("qs ipc call shell notifications"))
 -- Thunderbird lives hidden on special:mail (see rule "thunderbird-main").
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("/home/sergio/.local/bin/mail-toggle"))

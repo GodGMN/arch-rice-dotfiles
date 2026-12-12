@@ -13,7 +13,8 @@ import Quickshell
 Singleton {
     id: root
 
-    readonly property string host: "hyperion.local:3010"   // your Hyperion server (see the guide: "Token usage y calendario")
+    readonly property string host: Quickshell.env("HYPERION_HOST") || ""
+    readonly property bool configured: host.length > 0
     readonly property string api: "http://" + host + "/api"
 
     // ---- Live state -------------------------------------------------------
@@ -40,9 +41,10 @@ Singleton {
     property var monthEvents: []
     property string monthKey: ""
 
-    readonly property bool degraded: !connected || !everLoaded
+    readonly property bool degraded: configured && (!connected || !everLoaded)
 
     function request(path, onOk) {
+        if (!configured) return;
         const xhr = new XMLHttpRequest();
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== XMLHttpRequest.DONE) return;
@@ -63,6 +65,7 @@ Singleton {
     }
 
     function post(path) {
+        if (!configured) return;
         const xhr = new XMLHttpRequest();
         xhr.open("POST", root.api + path);
         xhr.send();
@@ -118,6 +121,7 @@ Singleton {
 
     // Token history across environments, cached separately from the shell snapshot.
     function refreshAiSpend() {
+        if (!configured) return;
         if (aiSpendLoading) return;
         aiSpendLoading = true;
         const xhr = new XMLHttpRequest();
@@ -147,8 +151,8 @@ Singleton {
     // ---- Push -------------------------------------------------------------
     WebSocket {
         id: socket
-        url: "ws://" + root.host + "/ws"
-        active: true
+        url: root.configured ? "ws://" + root.host + "/ws" : ""
+        active: root.configured
 
         onStatusChanged: {
             if (socket.status === WebSocket.Open) {
@@ -159,7 +163,7 @@ Singleton {
             } else if (socket.status === WebSocket.Closed
                        || socket.status === WebSocket.Error) {
                 root.connected = false;
-                reconnect.restart();
+                if (root.configured) reconnect.restart();
             }
         }
 

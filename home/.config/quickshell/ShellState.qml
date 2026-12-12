@@ -294,7 +294,7 @@ Scope {
     readonly property int notificationCount: trackedNotifications.values.length
 
     // Thunderbird runs hidden (thunderbird-daemon.service, special:mail). The
-    // bar's mail icon is always there; its dot shows while a Thunderbird
+    // bar's mail shortcut is optional; its dot shows while a Thunderbird
     // notification is pending, and opening mail clears them.
     readonly property var mailNotifications: trackedNotifications.values.filter(n => isMailNotification(n))
     function isMailNotification(notification) {
@@ -1130,17 +1130,20 @@ Scope {
     property real gpuMemoryUsed: 0      // MiB
     property real gpuMemoryTotal: 0     // MiB
     readonly property int gpuMemoryPercent: gpuMemoryTotal > 0 ? Math.round(gpuMemoryUsed / gpuMemoryTotal * 100) : 0
+    property string gpuName: "NVIDIA"
     property int gpuTemperature: 0
     property real gpuPower: 0           // W
     property var gpuHistory: []
     Process {
         id: gpuProcess
         running: root.hasNvidia
-        command: ["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw",
+        command: ["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,name",
                   "--format=csv,noheader,nounits", "-lms", "2500"]
         stdout: SplitParser {
             onRead: line => {
-                const fields = line.split(",").map(field => parseFloat(field));
+                const values = line.split(",");
+                const fields = values.slice(0, 5).map(field => parseFloat(field));
+                if (values[5]) root.gpuName = values[5].trim().replace(/^NVIDIA (GeForce )?/, "");
                 if (fields.length < 5 || fields.some(field => isNaN(field))) return;
                 root.gpuAvailable = true;
                 root.gpuPercent = Math.round(fields[0]);
@@ -1174,7 +1177,16 @@ Scope {
     function refreshUpdates() { if (!updatesProcess.running) updatesProcess.running = true; }
     Process {
         id: updatesProcess
-        command: ["/home/sergio/.local/bin/update-guard", "status"]
+        command: LocalTools.has("update-guard")
+            ? ["/home/sergio/.local/bin/update-guard", "status"]
+            : ["sh", "-c", `
+                list=$(checkupdates); status=$?
+                case "$status" in
+                    0) n=$(printf '%s\\n' "$list" | wc -l) ;;
+                    2) n=0 ;;
+                    *) exit 1 ;;
+                esac
+                printf '{"repo":%s,"aur":0,"due":true,"days":null}' "$n"`]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -1201,7 +1213,8 @@ Scope {
         // update-guard holds back AUR updates younger than 48 h or that look
         // tampered with, then runs yay -Syu --ignore <held>.
         command: ["kitty", "--title", "System update", "sh", "-c",
-                  "update-guard run; echo; printf 'Listo. Pulsa Enter para cerrar.'; read _"]
+                  (LocalTools.has("update-guard") ? '"$HOME/.local/bin/update-guard" run' : "checkupdates")
+                  + "; echo; printf 'Pulsa Enter para cerrar.'; read _"]
         onExited: { root.updating = false; root.refreshUpdates(); }
     }
 

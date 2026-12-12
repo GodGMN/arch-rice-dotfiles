@@ -274,7 +274,7 @@ Item {
             horizontalAlignment: Text.AlignRight
             elide: Text.ElideRight
             text: picker.tones ? "" : picker.hovered >= 0 || grid.currentIndex > 0 || picker.searching
-                ? (picker.results[picker.selected]?.label ?? "") : "Clic derecho para copiar"
+                ? (picker.results[picker.selected]?.label ?? "") : LocalTools.has("emoji-insert") ? "Clic derecho para copiar" : "Enter para copiar"
             font.family: Theme.fontSans; font.pixelSize: Theme.fontLabel
             color: Theme.textDim
         }

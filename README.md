@@ -1,45 +1,130 @@
-# Nuestro Arch: dotfiles del escritorio
+# Nuestro Arch · Hyprland y Quickshell
 
-Instantánea (actualizada el 12 de diciembre de 2026; la primera es del 6) del
-escritorio de **theseus**: Hyprland con config en Lua y un shell entero en
-Quickshell (barra, launcher, paneles, notificaciones, OSD, bloqueo), con un
-cambiador de temas que lo re-tiñe todo a la vez. Se refresca de vez en cuando,
-pero es una foto: te lo montas y lo haces tuyo.
+Un escritorio para **Arch Linux ya instalado y al día**. Incluye la barra,
+el launcher, el selector de emojis, el bloqueo y siete temas. Puedes probar
+la [demo y la guía de instalación](https://arch.gimeno.dev/?lang=es) en el
+navegador. También hay [guía en inglés](https://arch.gimeno.dev/?lang=en).
 
-**La guía está en https://arch.perrocarril.com**: qué es cada cosa, qué
-adaptar y las reglas del estilo.
+La configuración inicial usa las pantallas que detecte Hyprland y diez
+espacios compartidos. El ejemplo de la torre está en [examples/theseus/](examples/theseus/).
+Los servicios personales quedan fuera del arranque. Puedes instalarlo sin un agente.
 
-## Rápido
+## Instalar
+
+Necesitas Hyprland 0.57 o posterior y Quickshell 0.3 o posterior.
+Si ya tienes un escritorio personalizado, prueba primero con otro usuario
+o en una máquina virtual. Cierra la sesión gráfica antes de cambiar una
+configuración en uso. Puedes instalar desde una TTY con tu usuario habitual.
+
+**1. Descarga y revisa los paquetes** de los repositorios de Arch.
 
 ```sh
-git clone https://github.com/GodGMN/arch-rice-dotfiles && cd arch-rice-dotfiles
-# 1. paquetes: la sección «Paquetes» de la guía
-./install.sh            # simulacro: enseña qué escribiría
-./install.sh --yes      # copia a tu $HOME, con backup de lo que reemplace
-# 2. adapta ~/.config/hypr/hyprland.lua: monitores, teclado, autostart
-~/.config/theme-switcher/switch-theme.sh Catppuccin
+sudo pacman -S --needed git
+git clone https://github.com/GodGMN/arch-rice-dotfiles
+cd arch-rice-dotfiles
+cat packages.txt
 ```
 
-O pásale la guía y este repo a tu agente (Claude Code, Codex…): con
-[AGENTS.md](AGENTS.md) lo monta contigo.
+La lista incluye PipeWire con WirePlumber y el cliente de NetworkManager.
+Revisa lo que te propone pacman si ya usas otro servidor de audio.
+El instalador no activa servicios. Conserva tu gestor de red e inicio de sesión.
+Las funciones de Wi-Fi del panel requieren NetworkManager en ejecución.
 
-## Qué hay
+**2. Instala las dependencias y comprueba la configuración**.
 
-`home/` es un espejo de `$HOME`:
+```sh
+xargs -a packages.txt sudo pacman -S --needed --
+./install.sh --check
+./install.sh
+```
 
-| Ruta | Qué |
+El último comando muestra los cambios previstos. Revisa sobre todo
+`~/.config/hypr`, `~/.config/quickshell`, `~/.config/kitty` y
+`~/Pictures/wallpapers`. Si alguna carpeta de destino es un enlace,
+la instalación se detiene antes de copiar. Integra los archivos en tu gestor
+de dotfiles o usa un usuario de prueba.
+
+**3. Si te encaja el plan**, ejecuta el instalador sin sudo.
+
+```sh
+./install.sh --yes
+```
+
+Cargo descarga las dependencias fijadas en `tools/emoji-insert/Cargo.lock`
+y compila el asistente de pegado antes de copiar. Se adaptan las rutas a
+tu carpeta personal y se crea una copia de lo que se reemplace en
+`~/.dotfiles-backup/`. Guarda la ruta que imprime el instalador.
+El primer tema es Catppuccin. Volver a instalar conserva el tema elegido.
+
+Si prefieres prescindir de Rust, omite `rust` de la lista y añade
+`--skip-build` a las tres llamadas a `install.sh`. En ausencia del ejecutable
+`~/.local/bin/emoji-insert`, el selector copia al portapapeles. Si usas
+rustup, comprueba que `cargo --version` y `rustc --version` funcionen.
+
+**4. Inicia sesión en Hyprland** desde tu gestor de sesiones o ejecuta
+`start-hyprland` desde una TTY. Si empiezas sin gestor y quieres SDDM,
+puedes instalar `sddm` y ejecutar `sudo systemctl enable sddm` antes de reiniciar.
+El tema de SDDM es opcional y tiene su propio
+[procedimiento](https://arch.gimeno.dev/?lang=es#login).
+Evita iniciar Dunst o Mako junto a Quickshell.
+
+| Atajo | Acción |
 | --- | --- |
-| `.config/hypr/` | `hyprland.lua`, `tiling-recovery.lua`, `launch-origin.lua` |
-| `.config/quickshell/` | el shell |
-| `.config/quickshell-lock/`, `quickshell-idle/` | bloqueo e inactividad |
-| `.config/theme-switcher/` | 7 temas, `switch-theme.sh`, el tema de SDDM |
-| `.config/kitty/kitty.conf`, `.config/tmux/theme.conf` | terminal |
-| `.local/bin/` | los scripts que usan los binds y el cambio de tema |
-| `.local/share/fonts/hyperion/` | Hanken Grotesk e IBM Plex Mono (OFL, ver `home/.local/share/fonts/hyperion/OFL.txt`) |
-| `Pictures/wallpapers/` | wallpaper y arte del launcher de cada tema |
+| Super + Q | Terminal Kitty |
+| Super + R | Launcher de aplicaciones |
+| Super + . | Emojis con búsqueda en español e inglés |
+| Super + V | Historial del portapapeles |
+| Alt + Espacio | Calculadora |
+| Super + T | Cambiar tema |
+| Super + L | Bloquear la sesión |
+| Super + M | Menú de sesión |
 
-Está hecho para una torre con CPU Ryzen y GPU NVIDIA y un monitor por
-escritorio virtual. Lo que es nuestro y no te va a funcionar tal cual (el
-servidor Hyperion de uso de IA y calendario, el modelo local, el correo, el
-dictado, Cutout Cam) falla sin romper nada; la guía y AGENTS.md dicen qué
-quitar.
+**Emojis.** Busca con o sin tildes, usa las flechas y pulsa Enter o haz clic
+para insertar. Clic derecho o Ctrl + Enter copia. El selector recuerda tus
+favoritos y el tono de piel localmente. El pegado usa Ctrl + V o Ctrl + Mayús + V
+según la aplicación y recupera el portapapeles anterior si no hay una copia
+más reciente. El emoji puede quedar en el historial de Super + V.
+Si una aplicación usa otro atajo, copia y pega a mano.
+
+## Ajustes personales
+
+Edita `~/.config/hypr/local.lua` siguiendo [examples/local.lua](examples/local.lua).
+El instalador deja ese archivo intacto. Para forzar el teclado español basta
+con `return { layout = "es" }`. Comprueba los cambios con `hyprctl configerrors`.
+Firefox es opcional. Si prefieres otro navegador, define `browser` en ese archivo.
+
+El cambio de tema con Super + T también ajusta GTK, kitty, tmux y, cuando se
+usan, fcitx5, Vencord y las políticas de navegador con permiso de escritura.
+La instalación inicial solo prepara los enlaces de la paleta. El calendario
+funciona sin servidor. Los eventos, el tiempo y el consumo de IA requieren
+un backend propio y `HYPERION_HOST`.
+
+## Actualizar o volver atrás
+
+Es una instantánea del 12 de diciembre de 2026. Si ya adaptaste una versión
+anterior, revisa el simulacro antes de instalar de nuevo. `--yes` sustituye
+los archivos que figuren en el plan, incluido `hyprland.lua`. Guarda tus
+reglas en `local.lua`. Después, cierra la sesión y vuelve a entrar para que
+Quickshell descubra los nuevos componentes.
+
+Para deshacer una instalación, sal de la sesión gráfica y usa la ruta de
+la copia que imprimió el script. Revisa primero el simulacro. Si hay varias
+instalaciones, empieza por la más reciente.
+
+```sh
+./restore.py ~/.dotfiles-backup/ID
+./restore.py ~/.dotfiles-backup/ID --yes
+```
+
+La restauración recupera los archivos originales y mueve la versión actual,
+incluidas tus ediciones, a `~/.dotfiles-backup/saved-…`. Deja instalados los
+paquetes y conserva los cambios que hayas hecho aparte, como los ajustes
+de GTK, el historial y la configuración de SDDM. Las copias anteriores a
+este instalador se restauran a mano.
+
+En caso de problemas, comprueba `hyprctl configerrors`, `qs list` y `qs log -t 50`.
+Para informar de un fallo, incluye la versión de Arch, los paquetes afectados,
+el paso exacto y el error sin datos privados en
+[Issues](https://github.com/GodGMN/arch-rice-dotfiles/issues).
+
+Las fuentes Hanken Grotesk e IBM Plex Mono incluyen su [licencia OFL](home/.local/share/fonts/hyperion/OFL.txt).

@@ -65,7 +65,7 @@ Popover {
         // VPN list and, where there is a radio, the Wi-Fi scan.
         shellState.refreshNetworks();
         wiredProcess.running = true;
-        peripheralsProcess.running = true;
+        peripheralsProcess.running = LocalTools.has("peripheral-battery");
         // Pairing needs discovery, so the scan starts with the panel and
         // stops with it rather than running as a background habit.
         if (adapter && adapter.enabled) adapter.discovering = true;
@@ -77,9 +77,9 @@ Popover {
     // shell (re)load already has the Devices section instead of growing into
     // it. One drawer per screen: only the screen that shows panels reads, so
     // four headsetcontrol calls do not race for the same receiver.
-    Component.onCompleted: if (presenting) peripheralsProcess.running = true
+    Component.onCompleted: if (presenting) peripheralsProcess.running = LocalTools.has("peripheral-battery")
     onPresentingChanged: if (presenting && peripherals.length === 0)
-        peripheralsProcess.running = true
+        peripheralsProcess.running = LocalTools.has("peripheral-battery")
 
     Process {
         id: wiredProcess

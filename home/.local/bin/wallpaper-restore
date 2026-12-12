@@ -6,13 +6,28 @@ for ext in png jpg jpeg; do
     image=$theme/wallpaper.$ext
     [ -f "$image" ] && break
 done
+# On hotplug the daemon may answer with just the old outputs, or close
+# its socket between query and img. Retry the whole operation until every
+# connected monitor is registered in the default awww namespace.
+paint() {
+    monitors=$(hyprctl monitors -j) || return 1
+    awww query --json | jq -e --argjson monitors "$monitors" '
+        ($monitors | map(.name)) as $wanted
+        | ($wanted != [] and ($wanted - (.[""] | map(.name))) == [])
+    ' >/dev/null || return 1
+    if [ -f "$image" ]; then
+        awww img "$image" --transition-type none
+    else
+        awww restore
+    fi
+}
+
 attempt=0
-while ! awww query >/dev/null 2>&1; do
+until paint 2>/dev/null; do
     attempt=$((attempt + 1))
-    [ "$attempt" -lt 50 ] || exit 1
+    if [ "$attempt" -ge 50 ]; then
+        echo "Could not restore the wallpaper. Check hyprctl monitors and awww query." >&2
+        exit 1
+    fi
     sleep .1
 done
-if [ -f "$image" ]; then
-    exec awww img "$image" --transition-type none
-fi
-exec awww restore

@@ -221,6 +221,14 @@ PanelWindow {
         presenting: drawer.isPanelScreen
         anchorItem: bar.localModelAnchor
     }
+    ContentionBoxPanel {
+        shellState: drawer.shellState
+        shell: drawer.shell
+        host: drawer
+        border: drawer.border
+        presenting: drawer.isPanelScreen
+        anchorItem: bar.contentionAnchor
+    }
     NotificationCenter {
         shellState: drawer.shellState
         shell: drawer.shell

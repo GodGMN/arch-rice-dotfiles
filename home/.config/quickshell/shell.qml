@@ -22,6 +22,7 @@ Scope {
     property bool levelsOpen: false
     property bool aiOpen: false
     property bool localModelOpen: false
+    property bool contentionOpen: false
     property bool settingsOpen: false
     // One-shot: the Audio panel opens with its earbuds drawer unfolded.
     property bool levelsExpand: false
@@ -82,12 +83,12 @@ Scope {
     // panel was added and clicks stopped reaching it.
     readonly property var panelFlags: [
         "launcherOpen", "notificationsOpen", "sessionOpen", "calendarOpen",
-        "networkOpen", "systemOpen", "levelsOpen", "aiOpen", "localModelOpen", "settingsOpen", "themeCarouselOpen"
+        "networkOpen", "systemOpen", "levelsOpen", "aiOpen", "localModelOpen", "contentionOpen", "settingsOpen", "themeCarouselOpen"
     ]
 
     readonly property bool anyPanelOpen: launcherOpen || notificationsOpen
         || sessionOpen || calendarOpen || networkOpen || systemOpen
-        || levelsOpen || aiOpen || localModelOpen || settingsOpen || themeCarouselOpen
+        || levelsOpen || aiOpen || localModelOpen || contentionOpen || settingsOpen || themeCarouselOpen
 
     function closePanels() {
         for (const flag of panelFlags) root[flag] = false;
@@ -131,6 +132,7 @@ Scope {
     function toggleLevels() { show("levelsOpen"); }
     function toggleAi() { show("aiOpen"); }
     function toggleLocalModel() { show("localModelOpen"); }
+    function toggleContention() { show("contentionOpen"); }
     function toggleSettings() { show("settingsOpen"); }
     function showEarbuds() {
         if (levelsOpen) { closePanels(); return; }
@@ -168,6 +170,7 @@ Scope {
         function clipboard(): void { root.toggleClipboard(); }
         function calculator(): void { root.toggleCalculator(); }
         function localModel(): void { root.toggleLocalModel(); }
+        function contention(): void { root.toggleContention(); }
         function themePicker(): void { root.toggleThemePicker(); }
         function notifications(): void { root.toggleNotifications(); }
         function session(): void { root.toggleSession(); }

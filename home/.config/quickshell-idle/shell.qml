@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 
@@ -9,15 +10,20 @@ Scope {
     property bool sessionLocked: false
     property bool waitingForSleepValue: false
     // Two independent, persisted choices (settings.json beside this file):
-    //   stayAwake — screens never blank and the machine never idle-suspends.
+    //   stayAwake — screens never blank.
     //   autoLock  — lock the session after 5 min idle.
     // Locking before sleep is not optional and ignores both.
     property bool stayAwake: false
     property bool autoLock: true
     property bool settingsLoaded: false
+    // An app holds an org.freedesktop.ScreenSaver inhibit (Steam, SDL/Proton
+    // games, Electron…), relayed by screensaver-bridge.service. Blocks the idle
+    // blank and the auto-lock like a Wayland inhibitor would.
+    property bool appInhibit: false
     property bool forcedBlank: false
-    property bool acOnline: false
-    property bool powerStateKnown: false
+    property bool idleBlank: false
+    // Screens are meant to be dark (idle blank or Stream Deck blank).
+    readonly property bool screensBlanked: forcedBlank || idleBlank
 
     // hl.dsp.dpms() toggles regardless of its arguments, so every DPMS change
     // goes through a helper that reads the current state first.
@@ -57,11 +63,14 @@ Scope {
 
         function setStayAwake(value: bool): void {
             root.stayAwake = value;
-            if (value) {
-                suspendTimer.stop();
+            if (value)
                 Quickshell.execDetached([root.dpmsScript, "on"]);
-            }
             root.saveSettings();
+        }
+
+        // Called by the owner's screensaver-bridge on every change.
+        function setAppInhibit(value: bool): void {
+            root.appInhibit = value;
         }
 
         function setAutoLock(value: bool): void {
@@ -86,7 +95,7 @@ Scope {
 
         // {"stayAwake": bool, "autoLock": bool} for the main shell's toggles.
         function state(): string {
-            return JSON.stringify({ stayAwake: root.stayAwake, autoLock: root.autoLock });
+            return JSON.stringify({ stayAwake: root.stayAwake, autoLock: root.autoLock, appInhibit: root.appInhibit });
         }
     }
 
@@ -115,9 +124,20 @@ Scope {
         }
     }
 
+    // usage-tracker: stop counting app time after
+    // 5 min without input. Inhibitors respected, so a playing video stays "active".
+    // Keep the timeout equal to IDLE_TIMEOUT in usage_tracker.py.
     IdleMonitor {
         timeout: 300
-        enabled: root.autoLock
+        respectInhibitors: true
+        onIsIdleChanged: Quickshell.execDetached(isIdle
+            ? ["touch", Quickshell.env("XDG_RUNTIME_DIR") + "/usage-tracker.idle"]
+            : ["rm", "-f", Quickshell.env("XDG_RUNTIME_DIR") + "/usage-tracker.idle"])
+    }
+
+    IdleMonitor {
+        timeout: 300
+        enabled: root.autoLock && !root.appInhibit
         respectInhibitors: true
         onIsIdleChanged: {
             if (isIdle) root.lockSession();
@@ -126,10 +146,16 @@ Scope {
 
     IdleMonitor {
         timeout: 360
-        enabled: !root.stayAwake
+        enabled: !root.stayAwake && !root.appInhibit
         respectInhibitors: true
         onIsIdleChanged: {
+            root.idleBlank = isIdle;
             Quickshell.execDetached([root.dpmsScript, isIdle ? "off" : "on"]);
+        }
+        onEnabledChanged: {
+            if (enabled || !root.idleBlank) return;
+            root.idleBlank = false;
+            Quickshell.execDetached([root.dpmsScript, "on"]);
         }
     }
 
@@ -148,20 +174,77 @@ Scope {
             } else if (seenIdle) {
                 root.forcedBlank = false;
                 Quickshell.execDetached([root.dpmsScript, "on"]);
-                Quickshell.execDetached(["/home/sergio/.local/bin/theme-lights", "--rgb-only"]);
+                Quickshell.execDetached(["sh", "-c", "[ -x /home/sergio/.local/bin/theme-lights ] && exec /home/sergio/.local/bin/theme-lights --rgb-only"]);
             }
         }
     }
 
-    // Suspend (battery only, see below). Sleep always locks first through
-    // PrepareForSleep, so this does not need autoLock.
+    // Some monitors (the Acer EK240Y on DP-1) drop off the bus a while after
+    // DPMS off and reconnect; Hyprland treats that as a new monitor and lights
+    // it up, so one screen stays on all night. Re-blank when a monitor appears
+    // while the screens should be dark.
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "monitoradded" && root.screensBlanked) reblankTimer.restart();
+        }
+    }
+
+    Timer {
+        id: reblankTimer
+        interval: 2000
+        onTriggered: if (root.screensBlanked) Quickshell.execDetached([root.dpmsScript, "off"])
+    }
+
+    // Idle suspend, laptops only: after 10 min idle, lock and suspend when
+    // the machine runs on its own battery. Only a *system* battery counts
+    // (type Battery and scope not "Device"): a wireless mouse or headset
+    // exposes a Battery power_supply too, and on theseus (desktop, no system
+    // battery) that used to suspend the machine. On AC nothing suspends.
+    property bool hasSystemBattery: false
+    property bool acOnline: true
+
+    Process {
+        id: powerProcess
+        command: ["sh", "-c",
+            "ac=0; bat=0; for dir in /sys/class/power_supply/*; do [ -d \"$dir\" ] || continue; " +
+            "type=$(cat \"$dir/type\" 2>/dev/null); scope=$(cat \"$dir/scope\" 2>/dev/null); " +
+            "if [ \"$type\" = Battery ]; then [ \"$scope\" = Device ] || bat=1; continue; fi; " +
+            "[ \"$(cat \"$dir/online\" 2>/dev/null)\" = 1 ] && ac=1; done; printf '%s %s\\n' \"$bat\" \"$ac\""]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const parts = text.trim().split(" ");
+                root.hasSystemBattery = parts[0] === "1";
+                root.acOnline = parts[1] === "1";
+            }
+        }
+    }
+
+    Timer {
+        interval: 5000
+        running: root.hasSystemBattery
+        repeat: true
+        onTriggered: if (!powerProcess.running) powerProcess.running = true
+    }
+
     IdleMonitor {
         timeout: 600
-        enabled: !root.stayAwake
+        enabled: root.hasSystemBattery && !root.stayAwake && !root.appInhibit
         respectInhibitors: true
         onIsIdleChanged: {
-            if (isIdle) suspendTimer.restart();
+            if (isIdle && !root.acOnline) {
+                root.lockSession();
+                suspendTimer.restart();
+            }
         }
+    }
+
+    Timer {
+        id: suspendTimer
+        interval: 750
+        onTriggered: if (root.hasSystemBattery && !root.acOnline)
+            Quickshell.execDetached(["systemctl", "suspend"])
     }
 
     function saveSettings() {
@@ -170,6 +253,19 @@ Scope {
             stayAwake: stayAwake,
             autoLock: autoLock
         }, null, 2) + "\n");
+    }
+
+    // screensaver-bridge's state, read once at start (the bridge pushes later
+    // changes over IPC) so a restart of this shell keeps a running inhibit.
+    FileView {
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/screensaver-inhibit.json"
+        printErrors: false
+        blockWrites: true
+        onLoaded: {
+            try {
+                root.appInhibit = JSON.parse(text()).inhibited === true;
+            } catch (error) {}
+        }
     }
 
     // Hand-editable JSON; missing file means the defaults above.
@@ -187,44 +283,5 @@ Scope {
             root.settingsLoaded = true;
         }
         onLoadFailed: root.settingsLoaded = true
-    }
-
-    // Keep the display-off and lock timers active on AC, but do not suspend
-    // the machine there (a desktop with no battery counts as AC). The state is read from the kernel power-supply API so
-    // a fully charged battery still counts as plugged in.
-    // Supplies with scope=Device (a Bluetooth mouse or keyboard, headphones)
-    // are a peripheral's battery, not the machine's: counting them made a
-    // desktop with a wireless mouse look like a laptop on battery, so it
-    // suspended after 10 minutes idle.
-    Process {
-        id: powerProcess
-        command: ["sh", "-c",
-            "ac=0; bat=0; for dir in /sys/class/power_supply/*; do [ -d \"$dir\" ] || continue; " +
-            "[ \"$(cat \"$dir/scope\" 2>/dev/null)\" = Device ] && continue; " +
-            "type=$(cat \"$dir/type\" 2>/dev/null); [ \"$type\" = Battery ] && { bat=1; continue; }; " +
-            "[ \"$(cat \"$dir/online\" 2>/dev/null)\" = 1 ] && ac=1; done; [ $bat = 0 ] && ac=1; printf '%s\\n' \"$ac\""]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.acOnline = text.trim() === "1";
-                root.powerStateKnown = true;
-            }
-        }
-    }
-
-    Timer {
-        interval: 5000
-        running: true
-        repeat: true
-        onTriggered: if (!powerProcess.running) powerProcess.running = true
-    }
-
-    Timer {
-        id: suspendTimer
-        interval: 750
-        onTriggered: {
-            if (root.powerStateKnown && !root.acOnline)
-                Quickshell.execDetached(["systemctl", "suspend"]);
-        }
     }
 }

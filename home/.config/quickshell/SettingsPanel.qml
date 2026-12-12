@@ -238,6 +238,16 @@ Popover {
                     font.family: Theme.fontSans; font.pixelSize: Theme.fontLabel; font.weight: Font.Medium
                 }
             }
+            // The full settings window (stats, startup, DNS, system):
+            // the owner's control-center app (not included).
+            RoundToggle {
+                diameter: 32
+                glyph: Icons.gear
+                onClicked: {
+                    settings.shell.closePanels();
+                    Quickshell.execDetached(["/home/sergio/.local/bin/control-center"]);
+                }
+            }
             RoundToggle {
                 diameter: 32
                 glyph: Icons.moon

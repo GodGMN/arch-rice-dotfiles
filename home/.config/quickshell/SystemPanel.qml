@@ -216,7 +216,7 @@ Popover {
             Hero {
                 visible: system.shellState.hasNvidia
                 label: "GPU"
-                model: "RTX 4070"
+                model: system.shellState.gpuName
                 tone: system.gpuTone
                 load: system.shellState.gpuAvailable ? system.shellState.gpuPercent : null
                 temperature: system.shellState.gpuAvailable ? system.shellState.gpuTemperature : -1

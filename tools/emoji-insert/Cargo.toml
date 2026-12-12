@@ -1,0 +1,11 @@
+[package]
+name = "emoji-insert"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+wl-clipboard-rs = "0.9.5"
+
+[profile.release]
+strip = true

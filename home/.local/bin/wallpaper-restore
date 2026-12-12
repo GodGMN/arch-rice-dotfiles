@@ -1,11 +1,18 @@
 #!/bin/sh
-# Hyprland autostart: repaint the wallpaper from awww's cache. If the cache
-# is empty (first login after install) or points at a file that no longer
-# exists (a theme or wallpaper was renamed), `awww restore` leaves the screen
-# black, so re-apply the theme kitty's link points at instead.
-sleep 1
-awww restore >/dev/null 2>&1
-awww query 2>/dev/null | grep -q 'image:' && exit 0
-theme=$(basename "$(dirname "$(readlink -f "$HOME/.config/kitty/current-theme.conf")")" 2>/dev/null)
-[ -n "$theme" ] && [ -d "$HOME/.config/theme-switcher/themes/$theme" ] || exit 0
-exec "$HOME/.config/theme-switcher/switch-theme.sh" "$theme"
+# A fresh install has no awww cache. Set only the wallpaper here. Running
+# the whole theme switcher would change unrelated app preferences at login.
+theme=$(dirname "$(readlink -f "$HOME/.config/kitty/current-theme.conf")")
+for ext in png jpg jpeg; do
+    image=$theme/wallpaper.$ext
+    [ -f "$image" ] && break
+done
+attempt=0
+while ! awww query >/dev/null 2>&1; do
+    attempt=$((attempt + 1))
+    [ "$attempt" -lt 50 ] || exit 1
+    sleep .1
+done
+if [ -f "$image" ]; then
+    exec awww img "$image" --transition-type none
+fi
+exec awww restore

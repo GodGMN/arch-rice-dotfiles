@@ -29,7 +29,8 @@ Singleton {
     // still needs to notice a call starting).
     property bool watching: false
 
-    function refresh() { if (!probe.running) probe.running = true; }
+    readonly property bool installed: LocalTools.has("hex") || LocalTools.has("cutout-cam-panel")
+    function refresh() { if (installed && !probe.running) probe.running = true; }
 
     function setCam(on) {
         camActive = on;
@@ -57,7 +58,7 @@ Singleton {
     Timer { id: settle; interval: 1200; onTriggered: root.refresh() }
     Timer {
         interval: root.watching ? 2000 : 6000
-        running: true; repeat: true; triggeredOnStart: true
+        running: root.installed; repeat: true; triggeredOnStart: true
         onTriggered: root.refresh()
     }
 
@@ -97,7 +98,7 @@ Singleton {
 
     Process {
         command: ["/home/sergio/.local/bin/hex", "settings", "get", "dictation_hotkey"]
-        running: true
+        running: LocalTools.has("hex")
         stdout: StdioCollector {
             onStreamFinished: {
                 // "control+space" -> "Ctrl+Space"

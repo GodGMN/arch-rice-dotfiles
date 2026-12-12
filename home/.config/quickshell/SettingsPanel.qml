@@ -83,6 +83,7 @@ Popover {
             uniformCellWidths: true
 
             SettingsPlatter {
+                visible: LocalTools.has("cutout-cam-panel")
                 glyph: Icons.camera
                 title: "Cutout Cam"
                 subtitle: settings.camSubtitle
@@ -92,6 +93,7 @@ Popover {
                 onOpened: { settings.shell.closePanels(); Services.openCam(); }
             }
             SettingsPlatter {
+                visible: LocalTools.has("hex")
                 glyph: Icons.mic
                 title: "Dictation"
                 subtitle: Services.hexActive ? (Services.hexHotkey || "On") : "Off"
@@ -117,6 +119,7 @@ Popover {
                 onToggled: settings.shellState.setStayAwake(!settings.shellState.stayAwake)
             }
             SettingsPlatter {
+                Layout.columnSpan: LocalTools.has("cutout-cam-panel") === LocalTools.has("hex") ? 2 : 1
                 glyph: Icons.lock
                 title: "Auto-lock"
                 subtitle: settings.shellState.autoLock ? "After 5m idle" : "Off"
@@ -210,7 +213,7 @@ Popover {
                 Image {
                     id: face
                     anchors.fill: parent
-                    source: "file:///home/sergio/.face"
+                    source: LocalTools.has("face") ? "file:///home/sergio/.face" : ""
                     fillMode: Image.PreserveAspectCrop
                     sourceSize: Qt.size(96, 96)
                     smooth: true; mipmap: true
@@ -242,6 +245,7 @@ Popover {
             // the owner's control-center app (not included).
             RoundToggle {
                 diameter: 32
+                visible: LocalTools.has("control-center")
                 glyph: Icons.gear
                 onClicked: {
                     settings.shell.closePanels();

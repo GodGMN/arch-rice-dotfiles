@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Wayland
 
 // Orchestration only. The bar is per-screen; transient surfaces (panels,
 // launcher, toasts, OSD) exist once and present on a single screen: panels,
@@ -14,6 +15,11 @@ Scope {
 
     property bool launcherOpen: false
     property string launcherMode: "applications"
+    property bool emojiOpen: false
+    property bool emojiOverlay: false
+    property point emojiOrigin: Qt.point(-1, -1)
+    property string emojiTarget: ""
+    readonly property alias emojiStore: emojiData
     property bool notificationsOpen: false
     property bool sessionOpen: false
     property bool calendarOpen: false
@@ -82,11 +88,11 @@ Scope {
     // drawer's input mask behind — which is exactly what happened when the AI
     // panel was added and clicks stopped reaching it.
     readonly property var panelFlags: [
-        "launcherOpen", "notificationsOpen", "sessionOpen", "calendarOpen",
+        "launcherOpen", "emojiOpen", "notificationsOpen", "sessionOpen", "calendarOpen",
         "networkOpen", "systemOpen", "levelsOpen", "aiOpen", "localModelOpen", "contentionOpen", "settingsOpen", "themeCarouselOpen"
     ]
 
-    readonly property bool anyPanelOpen: launcherOpen || notificationsOpen
+    readonly property bool anyPanelOpen: launcherOpen || emojiOpen || notificationsOpen
         || sessionOpen || calendarOpen || networkOpen || systemOpen
         || levelsOpen || aiOpen || localModelOpen || contentionOpen || settingsOpen || themeCarouselOpen
 
@@ -123,6 +129,13 @@ Scope {
     function toggleLauncher() { showLauncher("applications"); }
     function toggleClipboard() { showLauncher("clipboard"); }
     function toggleCalculator() { showLauncher("calculator"); }
+
+    function toggleEmoji(x, y, address) {
+        emojiOrigin = Qt.point(x, y);
+        emojiTarget = address;
+        emojiOverlay = !!ToplevelManager.activeToplevel?.fullscreen;
+        show("emojiOpen");
+    }
 
     function toggleThemePicker() { show("themeCarouselOpen"); }
 
@@ -169,6 +182,11 @@ Scope {
         function launcher(): void { root.toggleLauncher(); }
         function clipboard(): void { root.toggleClipboard(); }
         function calculator(): void { root.toggleCalculator(); }
+        function emojiAt(x: int, y: int, address: string): void { root.toggleEmoji(x, y, address); }
+        function emoji(): void {
+            const win = Hyprland.activeToplevel;
+            root.toggleEmoji(-1, -1, win ? "0x" + win.address.replace(/^0x/, "") : "");
+        }
         function localModel(): void { root.toggleLocalModel(); }
         function contention(): void { root.toggleContention(); }
         function themePicker(): void { root.toggleThemePicker(); }
@@ -203,6 +221,7 @@ Scope {
         onLoadFailed: root.launchHistory = ({})
     }
 
+    EmojiStore { id: emojiData }
     ShellState { id: sharedState }
 
     Variants {

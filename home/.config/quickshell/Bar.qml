@@ -307,10 +307,11 @@ Item {
             anchors.verticalCenterOffset: -1
             spacing: 8
             height: 34
-            // Mail: always present; the accent dot marks a pending Thunderbird
+            // Optional mail shortcut; the accent dot marks a pending Thunderbird
             // notification. Click opens mail (or hides it when nothing is pending).
             MouseArea {
                 id: mailItem
+                visible: LocalTools.has("mail-toggle")
                 readonly property int pending: panel.shellState.mailNotifications.length
                 width: 20; height: 34; hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
@@ -319,7 +320,7 @@ Item {
                     anchors.centerIn: parent
                     implicitSize: 16
                     // Absolute path: the icon theme lookup misses hicolor app icons here.
-                    source: "file:///usr/share/icons/hicolor/32x32/apps/org.mozilla.Thunderbird.png"
+                    source: mailItem.visible ? "file:///usr/share/icons/hicolor/32x32/apps/org.mozilla.Thunderbird.png" : ""
                     opacity: mailItem.containsMouse || mailItem.pending > 0 ? 1 : 0.75
                     Behavior on opacity { NumberAnimation { duration: Theme.motionMicro } }
                 }
@@ -375,7 +376,7 @@ Item {
             // Pending package updates (repo + AUR) ride on it as a numbered
             // badge, only once an update is due (7 days since the last full
             // upgrade, or action-required Arch news). Right-click opens a
-            // terminal running update-guard (AUR checks, then yay) even
+            // terminal listing official updates, or update-guard where installed, even
             // before then; with nothing pending it re-checks.
             IconButton {
                 id: archButton
@@ -539,7 +540,7 @@ Item {
                 // Hidden in compact mode (narrow/vertical screens).
                 Cluster {
                     id: aiCluster
-                    visible: !panel.compact
+                    visible: !panel.compact && Hyperion.configured
                     active: panel.shell.aiOpen
                     onTriggered: panel.shell.toggleAi()
                     // The plans that matter, by their own marks: each

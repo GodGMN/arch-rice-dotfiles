@@ -36,6 +36,7 @@ if grep -Eq 'theseus|<serial>|xwayland-primary|discord|syncthing|fcitx5' "$HOME/
 [[ -x $HOME/.local/bin/cliphist-store-text ]]
 grep -qx 'QtVersion=6' "$HOME/.config/theme-switcher/sddm-configs/metadata.desktop"
 [[ -f $HOME/.config/hypr/themes.d/current-theme.lua && -f $HOME/.config/kitty/current-theme.conf ]]
+[[ -f $HOME/.config/theme-switcher/current-theme && -x $HOME/.config/theme-switcher/setup-grub.sh ]]
 [[ -z $(find "$HOME/.config" -xtype l -print -quit) ]]
 echo 'PASS private modes, local settings, original backups, portable paths and theme links'
 

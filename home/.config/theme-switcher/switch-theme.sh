@@ -68,6 +68,10 @@ else
     echo "  ✗ No wallpaper found"
 fi
 
+# Record active theme name so Quickshell (and lock screen) can load the exact
+# palette synchronously before frame 0 without flashing a fallback theme.
+printf '%s\n' "$THEME_NAME" > "$SCRIPT_DIR/current-theme"
+
 # Kitty
 echo "Configuring kitty..."
 if safe_link "$THEME_DIR/kitty.conf" "$HOME/.config/kitty/current-theme.conf"; then

@@ -14,7 +14,9 @@ Singleton {
     id: root
 
     readonly property string themeRoot: "/home/sergio/.config/theme-switcher/themes"
-    property string name: "RedDark"
+    readonly property string themeSwitcherRoot: "/home/sergio/.config/theme-switcher"
+    readonly property string kittyThemePath: "/home/sergio/.config/kitty/current-theme.conf"
+    property string name: ""
 
     // A theme switch is a cut, not a crossfade: every colour Behavior in the
     // shell is gated on this, so icons and text change in the same frame. The
@@ -29,10 +31,12 @@ Singleton {
     // ---- Raw palette, read from the active theme's kitty colours ----------
     // (seedAccent/seedAccentDeep come from the theme's palette.conf when it
     // has one — each theme's designed accent, not a guess from ANSI slots.)
-    property color seedBase: "#2d1b1b"
-    property color seedText: "#e5b8b8"
-    property color seedAccent: "#dd6666"
-    property color seedAccentDeep: "#ac4f4f"
+    // Neutral charcoal defaults ensure the shell never flashes RedDark if
+    // the active theme files are unavailable.
+    property color seedBase: "#18181b"
+    property color seedText: "#d4d4d8"
+    property color seedAccent: "#8b8b96"
+    property color seedAccentDeep: "#6b6b76"
 
     readonly property color black: "#000000"
     readonly property color white: "#ffffff"
@@ -201,12 +205,12 @@ Singleton {
         "YoRHa": "/home/sergio/Pictures/wallpapers/yorha/art.webp"
     })
     readonly property url art: artByTheme[name] ? "file://" + artByTheme[name] : ""
-    readonly property url wallpaper: "file://" + themeRoot + "/" + name + "/wallpaper.png"
+    readonly property url wallpaper: name ? "file://" + themeRoot + "/" + name + "/wallpaper.png" : ""
 
-    function applyThemeText(payload) {
+    function parseThemePayload(payload) {
         const colors = {};
         const palette = {};
-        let themeName = root.name;
+        let themeName = "";
         for (const line of payload.split("\n")) {
             const trimmed = line.trim();
             if (trimmed.startsWith("HYPERION_THEME=")) {
@@ -220,7 +224,16 @@ Singleton {
             const match = body.match(/^(\w+)\s+(#[0-9a-fA-F]{6})$/);
             if (match) (isPalette ? palette : colors)[match[1]] = match[2];
         }
-        if (!colors.background) return;
+        return { colors: colors, palette: palette, themeName: themeName };
+    }
+
+    function applyThemeText(payload, finalize) {
+        const markLoaded = finalize !== false;
+        const parsed = parseThemePayload(payload);
+        const colors = parsed.colors;
+        const palette = parsed.palette;
+        const themeName = parsed.themeName || root.name;
+        if (!colors.background) return false;
 
         const accent = palette.accent || pickAccent(colors);
         if (root.loaded && (themeName !== root.name || colors.background !== String(root.seedBase))) {
@@ -228,14 +241,87 @@ Singleton {
             root.switching = true;
             switchingDone.restart();
         }
-        root.loaded = true;
-        root.name = themeName;
+        if (markLoaded) root.loaded = true;
+        if (themeName) root.name = themeName;
         root.seedBase = colors.background;
         root.seedText = colors.foreground || colors.color7 || "#e6e6e6";
         root.seedAccent = accent;
         // accentDeep stays in the accent's own hue family; the cursor is not
         // that (BlueDark's cursor is indigo next to a steel-blue accent).
         root.seedAccentDeep = palette.accentDeep || mix(accent, black, 0.22);
+        return true;
+    }
+
+    function prefixPalette(text) {
+        if (!text) return "";
+        return text.split("\n").map(line => {
+            const trimmed = line.trim();
+            return trimmed ? "PALETTE " + trimmed : "";
+        }).join("\n");
+    }
+
+    // Read the active theme synchronously before the first frame paints so the
+    // shell (and lock screen) never flash a fallback palette on startup/reload.
+    function loadSynchronously() {
+        const kittyText = kittyThemeFile.text();
+        if (!kittyText) return false;
+
+        const savedName = currentThemeNameFile.text().trim();
+        if (savedName) {
+            themeKittyCheckFile.path = root.themeRoot + "/" + savedName + "/kitty.conf";
+            if (themeKittyCheckFile.text() === kittyText) {
+                paletteFile.path = root.themeRoot + "/" + savedName + "/palette.conf";
+                const payload = "HYPERION_THEME=" + savedName + "\n"
+                    + kittyText + "\n"
+                    + prefixPalette(paletteFile.text());
+                return applyThemeText(payload, true);
+            }
+        }
+
+        // current-theme missing or stale: still paint the real kitty.conf
+        // colours before frame 0, then let themeProcess resolve name + palette.conf.
+        applyThemeText(kittyText, false);
+        return false;
+    }
+
+    Component.onCompleted: {
+        if (!loadSynchronously()) {
+            themeProcess.running = true;
+        }
+    }
+
+    FileView {
+        id: kittyThemeFile
+        path: root.kittyThemePath
+        preload: false
+        blockLoading: true
+        blockWrites: true
+        printErrors: false
+    }
+
+    FileView {
+        id: currentThemeNameFile
+        path: root.themeSwitcherRoot + "/current-theme"
+        preload: false
+        blockLoading: true
+        blockWrites: true
+        printErrors: false
+    }
+
+    FileView {
+        id: themeKittyCheckFile
+        preload: false
+        blockLoading: true
+        blockWrites: true
+        printErrors: false
+    }
+
+    FileView {
+        id: paletteFile
+        preload: false
+        blockLoading: true
+        blockWrites: true
+        printErrors: false
     }
 
     // color1/color9 are the ANSI red slots and are red in almost every palette,
@@ -263,14 +349,14 @@ Singleton {
 
     Process {
         id: themeProcess
-        running: true
+        running: false
         command: ["sh", "-c",
             "p=$(readlink -f \"$HOME/.config/kitty/current-theme.conf\" 2>/dev/null); " +
-            "[ -f \"$p\" ] || p=\"" + root.themeRoot + "/RedDark/kitty.conf\"; " +
+            "[ -f \"$p\" ] || p=\"" + root.themeRoot + "/Catppuccin/kitty.conf\"; " +
             "d=$(dirname \"$p\"); " +
             "echo \"HYPERION_THEME=$(basename \"$d\")\"; cat \"$p\"; " +
             "{ [ -f \"$d/palette.conf\" ] && sed 's/^/PALETTE /' \"$d/palette.conf\"; } || true"]
-        stdout: StdioCollector { onStreamFinished: root.applyThemeText(text) }
+        stdout: StdioCollector { onStreamFinished: root.applyThemeText(text, true) }
     }
 
     // The theme switcher relinks files and pokes each client; this is our poke.

@@ -76,6 +76,7 @@ for dir in "$tree"/.config/theme-switcher/themes/*; do
   if [[ $current == "$HOME/.config/theme-switcher/themes/$name/kitty.conf" ]]; then theme=$name; fi
 done
 mkdir -p "$tree/.config/hypr/themes.d"
+printf '%s\n' "$theme" > "$tree/.config/theme-switcher/current-theme"
 ln -s "$HOME/.config/theme-switcher/themes/$theme/kitty.conf" "$tree/.config/kitty/current-theme.conf"
 ln -s "$HOME/.config/theme-switcher/themes/$theme/tmux.conf" "$tree/.config/tmux/current-theme.conf"
 ln -s "$HOME/.config/theme-switcher/themes/$theme/hyprland.lua" "$tree/.config/hypr/themes.d/current-theme.lua"

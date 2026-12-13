@@ -64,7 +64,7 @@ rustup, comprueba que `cargo --version` y `rustc --version` funcionen.
 **4. Inicia sesión en Hyprland** desde tu gestor de sesiones o ejecuta
 `start-hyprland` desde una TTY. Si empiezas sin gestor y quieres SDDM,
 puedes instalar `sddm` y ejecutar `sudo systemctl enable sddm` antes de reiniciar.
-El tema de SDDM es opcional y tiene su propio
+El tema de SDDM y el selector de GRUB son opcionales y tienen su propio
 [procedimiento](https://arch.gimeno.dev/?lang=es#login).
 Evita iniciar Dunst o Mako junto a Quickshell.
 
@@ -101,7 +101,7 @@ un backend propio y `HYPERION_HOST`.
 
 ## Actualizar o volver atrás
 
-Es una instantánea del 12 de diciembre de 2026. Si ya adaptaste una versión
+Es una instantánea del 13 de diciembre de 2026. Si ya adaptaste una versión
 anterior, revisa el simulacro antes de instalar de nuevo. `--yes` sustituye
 los archivos que figuren en el plan, incluido `hyprland.lua`. Guarda tus
 reglas en `local.lua`. Después, cierra la sesión y vuelve a entrar para que

@@ -64,7 +64,7 @@ rustup, comprueba que `cargo --version` y `rustc --version` funcionen.
 **4. Inicia sesión en Hyprland** desde tu gestor de sesiones o ejecuta
 `start-hyprland` desde una TTY. Si empiezas sin gestor y quieres SDDM,
 puedes instalar `sddm` y ejecutar `sudo systemctl enable sddm` antes de reiniciar.
-El tema de SDDM y el selector de GRUB son opcionales y tienen su propio
+Los temas de SDDM, GRUB y Plymouth son opcionales y tienen su propio
 [procedimiento](https://arch.gimeno.dev/?lang=es#login).
 Evita iniciar Dunst o Mako junto a Quickshell.
 

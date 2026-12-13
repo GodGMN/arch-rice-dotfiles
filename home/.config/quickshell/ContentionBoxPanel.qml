@@ -14,6 +14,7 @@ Popover {
     cardHeight: Math.min(720, Math.ceil(column.implicitHeight + 36))
 
     property bool creating: false
+    property bool createSubmitting: false
     property string newName: ""
     readonly property bool nameValid: /^[a-z][a-z0-9-]{1,30}$/.test(newName) && newName !== "main" && newName !== "shared"
     property string editing: ""        // machine whose allowlist is open
@@ -21,7 +22,7 @@ Popover {
     property string allowlistError: ""
     property bool allowlistSaving: false
 
-    onOpened: { creating = false; editing = ""; armed = ""; }
+    onOpened: { if (!createSubmitting) creating = false; editing = ""; armed = ""; }
 
     function arm(key) { armed = key; disarm.restart(); }
     Timer { id: disarm; interval: 3000; onTriggered: panel.armed = "" }
@@ -45,10 +46,16 @@ Popover {
         editing = name;
         allowlistError = "";
         allowlistEdit.text = "";
+        Qt.callLater(() => allowlistEdit.forceActiveFocus());
         ContentionBox.allowlist(name, (ok, body) => {
             if (panel.editing !== name) return;
-            if (ok) allowlistEdit.text = body.text;
-            else panel.allowlistError = ContentionBox.lastError;
+            if (ok) {
+                allowlistEdit.text = body.text;
+                allowlistEdit.cursorPosition = allowlistEdit.length;
+                allowlistEdit.forceActiveFocus();
+            } else {
+                panel.allowlistError = ContentionBox.lastError;
+            }
         });
     }
     function saveAllowlist() {
@@ -61,21 +68,38 @@ Popover {
         });
     }
     function submitNew() {
-        if (!nameValid) return;
+        if (!nameValid || createSubmitting) return;
         const name = newName;
-        ContentionBox.create(name, ok => { if (ok) { panel.creating = false; panel.newName = ""; } });
+        createSubmitting = true;
+        ContentionBox.create(name, ok => {
+            panel.createSubmitting = false;
+            if (ok) { panel.creating = false; panel.newName = ""; }
+        });
     }
 
     // The allowlist editor is one item, reparented into the card being edited.
     TextEdit {
         id: allowlistEdit
         visible: false
+        padding: 8
         color: Theme.text
         selectionColor: Theme.alpha(Theme.accent, 0.35)
         font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel
         wrapMode: TextEdit.NoWrap
         selectByMouse: true
         onTextChanged: panel.allowlistError = ""
+        Keys.onEscapePressed: panel.editing = ""
+        onCursorRectangleChanged: {
+            const flick = parent ? parent.parent : null;
+            if (!flick || flick.contentX === undefined || flick.contentY === undefined) return;
+            const r = cursorRectangle;
+            if (r.x < flick.contentX) flick.contentX = Math.max(0, r.x - 8);
+            else if (r.x + r.width > flick.contentX + flick.width)
+                flick.contentX = Math.max(0, r.x + r.width - flick.width + 8);
+            if (r.y < flick.contentY) flick.contentY = Math.max(0, r.y - 8);
+            else if (r.y + r.height > flick.contentY + flick.height)
+                flick.contentY = Math.max(0, r.y + r.height - flick.height + 8);
+        }
     }
 
     Flickable {
@@ -107,7 +131,14 @@ Popover {
                     label: "New machine"
                     active: panel.creating
                     visible: ContentionBox.reachable
-                    onTriggered: { panel.creating = !panel.creating; panel.newName = ""; if (panel.creating) nameInput.forceActiveFocus(); }
+                    enabled: !panel.createSubmitting
+                    opacity: enabled ? 1 : 0.45
+                    onTriggered: {
+                        panel.creating = !panel.creating;
+                        panel.newName = "";
+                        ContentionBox.lastError = "";
+                        if (panel.creating) Qt.callLater(() => nameInput.forceActiveFocus());
+                    }
                 }
             }
 
@@ -145,7 +176,11 @@ Popover {
                         Layout.fillHeight: true
                         TextInput {
                             id: nameInput
-                            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                            anchors.fill: parent
+                            verticalAlignment: TextInput.AlignVCenter
+                            selectByMouse: true
+                            readOnly: panel.createSubmitting
+                            opacity: panel.createSubmitting ? 0.6 : 1
                             text: panel.newName
                             // Live-sanitize to the allowed name charset: spaces/underscores
                             // become "-", anything else invalid is dropped, cursor kept.
@@ -167,7 +202,7 @@ Popover {
                             maximumLength: 31
                             clip: true
                             onAccepted: panel.submitNew()
-                            Keys.onEscapePressed: panel.creating = false
+                            Keys.onEscapePressed: if (!panel.createSubmitting) panel.creating = false
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -178,9 +213,10 @@ Popover {
                         }
                     }
                     HeaderButton {
-                        label: "Create"
-                        active: panel.nameValid
-                        opacity: panel.nameValid ? 1 : 0.45
+                        label: panel.createSubmitting ? "Creating…" : "Create"
+                        active: panel.nameValid || panel.createSubmitting
+                        enabled: panel.nameValid && !panel.createSubmitting
+                        opacity: panel.createSubmitting ? 0.75 : panel.nameValid ? 1 : 0.45
                         onTriggered: panel.submitNew()
                     }
                 }
@@ -303,18 +339,32 @@ Popover {
                                 border.color: panel.allowlistError ? Theme.alpha(Theme.critical, 0.6) : Theme.cardBorder
                                 Flickable {
                                     id: editorFlick
-                                    anchors { fill: parent; margins: 8 }
-                                    contentWidth: allowlistEdit.paintedWidth
-                                    contentHeight: allowlistEdit.paintedHeight
+                                    anchors.fill: parent
+                                    contentWidth: Math.max(width, allowlistEdit.contentWidth + 16)
+                                    contentHeight: Math.max(height, allowlistEdit.contentHeight + 16)
                                     clip: true
                                     boundsBehavior: Flickable.StopAtBounds
+                                    MouseArea {
+                                        width: editorFlick.contentWidth
+                                        height: editorFlick.contentHeight
+                                        cursorShape: Qt.IBeamCursor
+                                        onPressed: mouse => {
+                                            const p = mapToItem(allowlistEdit, mouse.x, mouse.y);
+                                            allowlistEdit.cursorPosition = allowlistEdit.positionAt(p.x, p.y);
+                                            allowlistEdit.forceActiveFocus();
+                                        }
+                                    }
                                 }
                                 // Reparent the single editor into whichever card is being edited.
                                 states: State {
                                     when: card.editingThis
                                     // x/y: ParentChange otherwise keeps the old scene position, outside the clip.
                                     ParentChange { target: allowlistEdit; parent: editorFlick.contentItem; x: 0; y: 0 }
-                                    PropertyChanges { allowlistEdit.visible: true; allowlistEdit.width: editorFlick.width }
+                                    PropertyChanges {
+                                        allowlistEdit.visible: true
+                                        allowlistEdit.width: Math.max(editorFlick.width, allowlistEdit.contentWidth + 16)
+                                        allowlistEdit.height: Math.max(editorFlick.height, allowlistEdit.contentHeight + 16)
+                                    }
                                 }
                             }
                             RowLayout {

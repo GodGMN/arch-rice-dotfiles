@@ -99,17 +99,101 @@ def render_ring_frame(size: int, stroke: int, accent: RGB, head_deg: float, swee
     return im.resize((size, size), Image.Resampling.LANCZOS)
 
 
-def render_text_png(text: str, font_path: Path, font_size: int, col: RGB, alpha: float = 1.0) -> Image.Image:
+def render_tracked_text_png(
+    text: str,
+    font_path: Path,
+    font_size: int,
+    col: RGB,
+    alpha: float = 1.0,
+    tracking: int = 0,
+    glow_col: RGB | None = None,
+    glow_alpha: float = 0.0,
+) -> Image.Image:
+    from PIL import ImageFilter
+
     scale = 2
     font = ImageFont.truetype(str(font_path), font_size * scale)
+    track = tracking * scale
     tmp = Image.new("RGBA", (1, 1), (0, 0, 0, 0))
-    bbox = ImageDraw.Draw(tmp).textbbox((0, 0), text, font=font)
-    tw = max(1, bbox[2] - bbox[0])
-    th = max(1, bbox[3] - bbox[1])
-    pad_x, pad_y = 12 * scale, 6 * scale
-    im = Image.new("RGBA", (tw + 2 * pad_x, th + 2 * pad_y), (0, 0, 0, 0))
-    ImageDraw.Draw(im).text((pad_x - bbox[0], pad_y - bbox[1]), text, font=font, fill=_gl.rgba(col, alpha))
+    td = ImageDraw.Draw(tmp)
+
+    glyphs = list(text)
+    advances = []
+    max_top = 0
+    max_bot = 0
+    for ch in glyphs:
+        bb = td.textbbox((0, 0), ch, font=font)
+        adv = td.textlength(ch, font=font)
+        advances.append((ch, adv, bb))
+        max_top = min(max_top, bb[1])
+        max_bot = max(max_bot, bb[3])
+
+    total_w = int(math.ceil(sum(a for _, a, _ in advances) + max(0, len(glyphs) - 1) * track))
+    total_h = max(1, max_bot - max_top)
+    pad_x, pad_y = 24 * scale, 16 * scale
+    im = Image.new("RGBA", (total_w + 2 * pad_x, total_h + 2 * pad_y), (0, 0, 0, 0))
+
+    if glow_col is not None and glow_alpha > 0:
+        glow = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        gd = ImageDraw.Draw(glow)
+        x = float(pad_x)
+        y = float(pad_y - max_top)
+        for ch, adv, _ in advances:
+            gd.text((x, y), ch, font=font, fill=_gl.rgba(glow_col, glow_alpha))
+            x += adv + track
+        glow = glow.filter(ImageFilter.GaussianBlur(radius=6 * scale))
+        im = Image.alpha_composite(im, glow)
+
+    d = ImageDraw.Draw(im)
+    x = float(pad_x)
+    y = float(pad_y - max_top)
+    for ch, adv, _ in advances:
+        d.text((x, y), ch, font=font, fill=_gl.rgba(col, alpha))
+        x += adv + track
+
     return im.resize((im.width // scale, im.height // scale), Image.Resampling.LANCZOS)
+
+
+def render_monolith_label(
+    host_upper: str,
+    subtitle: str | None,
+    mono_med: Path,
+    mono_reg: Path,
+    tok: Dict[str, object],
+) -> Image.Image:
+    text_rgb: RGB = tok["text"]  # type: ignore[assignment]
+    accent_rgb: RGB = tok["accent"]  # type: ignore[assignment]
+    faint_rgb: RGB = tok["text_faint"]  # type: ignore[assignment]
+    is_light: bool = tok["is_light"]  # type: ignore[assignment]
+
+    title_img = render_tracked_text_png(
+        host_upper,
+        mono_med,
+        font_size=38,
+        col=text_rgb,
+        alpha=0.96,
+        tracking=22,
+        glow_col=accent_rgb if not is_light else None,
+        glow_alpha=0.40 if not is_light else 0.0,
+    )
+    if not subtitle:
+        return title_img
+
+    sub_img = render_tracked_text_png(
+        subtitle,
+        mono_reg,
+        font_size=11,
+        col=faint_rgb,
+        alpha=0.82,
+        tracking=5,
+    )
+    w = max(title_img.width, sub_img.width)
+    gap = 4
+    h = title_img.height + gap + sub_img.height
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    out.alpha_composite(title_img, ((w - title_img.width) // 2, 0))
+    out.alpha_composite(sub_img, ((w - sub_img.width) // 2, title_img.height + gap))
+    return out
 
 
 def write_plymouth_files(out_dir: Path, tok: Dict[str, object], theme_name: str) -> None:
@@ -158,7 +242,7 @@ bg_sprite = Sprite(bg_img);
 bg_sprite.SetPosition(Math.Int((screen_w - scaled_w) / 2), Math.Int((screen_h - scaled_h) / 2), -100);
 
 // Ring track + animated accent arc + Arch logo
-ring_offset_y = -20;
+ring_offset_y = -44;
 
 track_img = Image("ring-track.png");
 track_sprite = Sprite(track_img);
@@ -189,7 +273,7 @@ else
     label_img = Image("label-boot.png");
 
 label_sprite = Sprite(label_img);
-label_sprite.SetPosition(cx - Math.Int(label_img.GetWidth() / 2), cy + Math.Int(track_img.GetHeight() / 2) + ring_offset_y + 26, 30);
+label_sprite.SetPosition(cx - Math.Int(label_img.GetWidth() / 2), cy + Math.Int(track_img.GetHeight() / 2) + ring_offset_y + 22, 30);
 
 // Dynamic system message line (fsck / systemd alerts)
 message_sprite = Sprite();
@@ -202,7 +286,7 @@ fun show_message(text) {{
     }}
     msg_img = Image.Text(text, {dr:.4f}, {dg:.4f}, {db:.4f}, 0.9, "Sans 11");
     message_sprite.SetImage(msg_img);
-    message_sprite.SetPosition(cx - Math.Int(msg_img.GetWidth() / 2), cy + Math.Int(track_img.GetHeight() / 2) + ring_offset_y + 62, 40);
+    message_sprite.SetPosition(cx - Math.Int(msg_img.GetWidth() / 2), cy + Math.Int(track_img.GetHeight() / 2) + ring_offset_y + 92, 40);
     message_sprite.SetOpacity(1);
 }}
 Plymouth.SetMessageFunction(show_message);
@@ -211,7 +295,7 @@ Plymouth.SetMessageFunction(show_message);
 lock_box_img = Image("lock-box.png");
 dot_img = Image("dot.png");
 lock_box_sprite = Sprite(lock_box_img);
-lock_box_sprite.SetPosition(cx - Math.Int(lock_box_img.GetWidth() / 2), cy + Math.Int(track_img.GetHeight() / 2) + ring_offset_y + 64, 50);
+lock_box_sprite.SetPosition(cx - Math.Int(lock_box_img.GetWidth() / 2), cy + Math.Int(track_img.GetHeight() / 2) + ring_offset_y + 94, 50);
 lock_box_sprite.SetOpacity(0);
 
 prompt_sprite = Sprite();
@@ -236,7 +320,7 @@ fun display_password_callback(prompt, bullets) {{
     if (prompt && prompt != "") {{
         p_img = Image.Text(prompt, {tr:.4f}, {tg:.4f}, {tb:.4f}, 0.92, "Sans 11");
         prompt_sprite.SetImage(p_img);
-        prompt_sprite.SetPosition(cx - Math.Int(p_img.GetWidth() / 2), cy + Math.Int(track_img.GetHeight() / 2) + ring_offset_y + 124, 55);
+        prompt_sprite.SetPosition(cx - Math.Int(p_img.GetWidth() / 2), cy + Math.Int(track_img.GetHeight() / 2) + ring_offset_y + 154, 55);
         prompt_sprite.SetOpacity(1);
     }}
     count = bullets;
@@ -244,7 +328,7 @@ fun display_password_callback(prompt, bullets) {{
     spacing = 14;
     total_w = count * spacing;
     start_x = cx - Math.Int(total_w / 2);
-    dot_y = cy + Math.Int(track_img.GetHeight() / 2) + ring_offset_y + 64 + Math.Int((lock_box_img.GetHeight() - dot_img.GetHeight()) / 2);
+    dot_y = cy + Math.Int(track_img.GetHeight() / 2) + ring_offset_y + 94 + Math.Int((lock_box_img.GetHeight() - dot_img.GetHeight()) / 2);
     for (d = 0; d < max_dots; d++) {{
         if (d < count) {{
             dot_sprites[d].SetPosition(start_x + d * spacing, dot_y, 60);
@@ -282,7 +366,7 @@ def render_preview(out_dir: Path, preview_path: Path) -> None:
     bg = Image.open(out_dir / "background.png").convert("RGBA")
     w, h = bg.size
     cx, cy = w // 2, h // 2
-    ring_offset_y = -20
+    ring_offset_y = -44
 
     track = Image.open(out_dir / "ring-track.png").convert("RGBA")
     arc = Image.open(out_dir / "ring-45.png").convert("RGBA")
@@ -292,7 +376,7 @@ def render_preview(out_dir: Path, preview_path: Path) -> None:
     bg.alpha_composite(track, (cx - track.width // 2, cy - track.height // 2 + ring_offset_y))
     bg.alpha_composite(arc, (cx - arc.width // 2, cy - arc.height // 2 + ring_offset_y))
     bg.alpha_composite(logo, (cx - logo.width // 2, cy - logo.height // 2 + ring_offset_y))
-    bg.alpha_composite(label, (cx - label.width // 2, cy + track.height // 2 + ring_offset_y + 26))
+    bg.alpha_composite(label, (cx - label.width // 2, cy + track.height // 2 + ring_offset_y + 22))
 
     bg.convert("RGB").save(preview_path, format="PNG", optimize=True)
 
@@ -322,12 +406,13 @@ def build_theme(theme_name: str, out_dir: Path, host_label: str, preview_path: P
 
     render_arch_logo(76, _gl.rgba(text_rgb, 0.95)).save(out_dir / "logo.png")
 
-    # 3. Pre-rendered IBM Plex Mono labels
+    # 3. Pre-rendered ominous wide-tracked IBM Plex Mono monolith labels
     mono_reg = _gl.find_font_file("IBMPlexMono-Regular.ttf")
+    mono_med = _gl.find_font_file("IBMPlexMono-Medium.ttf")
     host_upper = host_label.upper()
-    render_text_png(f"{host_upper}  ·  ARCH LINUX", mono_reg, 14, dim_rgb, 0.92).save(out_dir / "label-boot.png")
-    render_text_png(f"{host_upper}  ·  SHUTTING DOWN", mono_reg, 14, dim_rgb, 0.92).save(out_dir / "label-shutdown.png")
-    render_text_png(f"{host_upper}  ·  RESTARTING", mono_reg, 14, dim_rgb, 0.92).save(out_dir / "label-reboot.png")
+    render_monolith_label(host_upper, None, mono_med, mono_reg, tok).save(out_dir / "label-boot.png")
+    render_monolith_label(host_upper, "SHUTTING DOWN", mono_med, mono_reg, tok).save(out_dir / "label-shutdown.png")
+    render_monolith_label(host_upper, "RESTARTING", mono_med, mono_reg, tok).save(out_dir / "label-reboot.png")
 
     # 4. Optional LUKS password box & bullet
     lock_box = _gl.render_rounded_card(

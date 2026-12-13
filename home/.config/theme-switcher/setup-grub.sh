@@ -70,7 +70,7 @@ validate_theme_dir() {
         "progress_bar_nw.png" "progress_bar_n.png" "progress_bar_ne.png" "progress_bar_w.png" "progress_bar_c.png" "progress_bar_e.png" "progress_bar_sw.png" "progress_bar_s.png" "progress_bar_se.png"
         "progress_highlight_nw.png" "progress_highlight_n.png" "progress_highlight_ne.png" "progress_highlight_w.png" "progress_highlight_c.png" "progress_highlight_e.png" "progress_highlight_sw.png" "progress_highlight_s.png" "progress_highlight_se.png"
         "scrollbar_thumb_n.png" "scrollbar_thumb_c.png" "scrollbar_thumb_s.png"
-        "hanken_18.pf2" "hanken_bold_18.pf2" "mono_14.pf2" "mono_med_16.pf2"
+        "hanken_18.pf2" "hanken_bold_18.pf2" "mono_14.pf2" "mono_med_28.pf2"
         "icons/arch.png" "icons/windows.png" "icons/snapshots.png" "icons/gnu-linux.png" "icons/os.png" "icons/submenu.png" "icons/recovery.png"
     )
     local missing=0

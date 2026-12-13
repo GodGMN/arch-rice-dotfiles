@@ -429,7 +429,7 @@ def write_theme_txt(out_dir: Path, tok: Dict[str, object], fonts: Dict[str, str]
     bar_hex = rgb_to_hex(bar_rgb)
     border_hex = rgb_to_hex(tok["border_strong"])  # type: ignore[arg-type]
 
-    host_upper = host_label.upper()
+    host_spaced = " ".join(host_label.upper())
 
     content = f"""# Hyperion GRUB2 theme — generated from theme-switcher ({tok['name']})
 # Visual language mirrors ~/.config/quickshell/Theme.qml & SDDM hyperion-sddm.
@@ -451,27 +451,16 @@ message-font: "{fonts['mono_14']}"
 message-color: "{text_hex}"
 message-bg-color: "{bar_hex}"
 
-# Header caption above the boot card
+# Monolithic host header above the boot card
 + label {{
     left = 20%
-    top = 20%
-    width = 35%
-    height = 28
-    align = "left"
-    font = "{fonts['mono_med_16']}"
-    color = "{accent_hex}"
-    text = "BOOT  ·  {host_upper}"
-}}
-
-+ label {{
-    left = 55%
-    top = 20%
-    width = 25%
-    height = 28
-    align = "right"
-    font = "{fonts['mono_14']}"
-    color = "{text_faint_hex}"
-    text = "ARCH LINUX"
+    top = 16%
+    width = 60%
+    height = 46
+    align = "center"
+    font = "{fonts['mono_med_28']}"
+    color = "{text_hex}"
+    text = "{host_spaced}"
 }}
 
 # Main boot selector card
@@ -539,7 +528,7 @@ def render_preview(out_dir: Path, tok: Dict[str, object], host_label: str, previ
     mono_reg_path = find_font_file("IBMPlexMono-Regular.ttf")
     mono_med_path = find_font_file("IBMPlexMono-Medium.ttf")
 
-    f_head = ImageFont.truetype(str(mono_med_path), 16)
+    f_head = ImageFont.truetype(str(mono_med_path), 30)
     f_sub = ImageFont.truetype(str(mono_reg_path), 14)
     f_item = ImageFont.truetype(str(hanken_path), 19)
     f_item_sel = ImageFont.truetype(str(hanken_path), 19)
@@ -548,11 +537,10 @@ def render_preview(out_dir: Path, tok: Dict[str, object], host_label: str, previ
     x0 = int(w * 0.20)
     mw = int(w * 0.60)
 
-    # Header
-    draw.text((x0 + 4, int(h * 0.20)), f"BOOT  ·  {host_label.upper()}", font=f_head, fill=tok["accent"])
-    right_txt = "ARCH LINUX"
-    rb = draw.textbbox((0, 0), right_txt, font=f_sub)
-    draw.text((x0 + mw - (rb[2] - rb[0]) - 4, int(h * 0.20) + 2), right_txt, font=f_sub, fill=tok["text_faint"])
+    # Monolithic host header
+    htitle = " ".join(host_label.upper())
+    hb0 = draw.textbbox((0, 0), htitle, font=f_head)
+    draw.text((x0 + (mw - (hb0[2] - hb0[0])) // 2, int(h * 0.16)), htitle, font=f_head, fill=tok["text"])
 
     # Card
     cy = int(h * 0.25)
@@ -725,7 +713,7 @@ def build_theme(theme_name: str, out_dir: Path, host_label: str, preview_path: P
         "hanken_18": build_pf2_font(hanken, out_dir / "hanken_18.pf2", 18, bold=False),
         "hanken_bold_18": build_pf2_font(hanken, out_dir / "hanken_bold_18.pf2", 18, bold=True),
         "mono_14": build_pf2_font(mono_reg, out_dir / "mono_14.pf2", 14, bold=False),
-        "mono_med_16": build_pf2_font(mono_med, out_dir / "mono_med_16.pf2", 16, bold=False),
+        "mono_med_28": build_pf2_font(mono_med, out_dir / "mono_med_28.pf2", 28, bold=False),
     }
 
     # 5. theme.txt

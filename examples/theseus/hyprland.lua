@@ -144,7 +144,7 @@ hl.animation({ leaf = "windows", enabled = true, speed = 3, bezier = "snappy" })
 hl.animation({ leaf = "windowsOut", enabled = true, speed = 3, bezier = "ghostly", style = "slide" })
 hl.animation({ leaf = "windowsMove", enabled = true, speed = 3, bezier = "snappy" })
 hl.animation({ leaf = "border", enabled = true, speed = 8, bezier = "snappy" })
-hl.animation({ leaf = "borderangle", enabled = true, speed = 25, bezier = "wobbly", style = "loop" })
+hl.animation({ leaf = "borderangle", enabled = false })
 hl.animation({ leaf = "fade", enabled = true, speed = 4, bezier = "ghostly" })
 hl.animation({ leaf = "fadeSwitch", enabled = true, speed = 3, bezier = "snappy" })
 hl.animation({ leaf = "fadeOut", enabled = true, speed = 2, bezier = "teleport" })
@@ -232,16 +232,10 @@ hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("sh -c '[ -x /home/sergio/.lo
 hl.bind(mainMod .. " + T", hl.dsp.exec_cmd("qs ipc call shell themePicker"))
 hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("hyprpicker -a"))
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("quickshell --daemonize --no-duplicate --path /home/sergio/.config/quickshell-lock"))
-hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("/home/sergio/.local/bin/launch-here firefox"))
 
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("qs ipc call osd volume up"), { repeating = true })
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("qs ipc call osd volume down"), { repeating = true })
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("qs ipc call osd volume mute"), { repeating = true })
-hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"))
-hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"))
-hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"))
-hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("qs ipc call osd brightness up"), { repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("qs ipc call osd brightness down"), { repeating = true })
 
 -- SUPER+SPACE toggles between Spanish keyboard and Japanese (Mozc); the
 -- toggle script reports the resulting layout to the Quickshell OSD.
@@ -259,7 +253,6 @@ hl.bind("F9", hl.dsp.global("anomaly.hex:capture-F9"))
 hl.on("hyprland.start", function()
     hl.exec_cmd("sh -c '/home/sergio/.config/quickshell/build-shaders.sh; exec env LANG=en_US.UTF-8 quickshell --no-duplicate --path /home/sergio/.config/quickshell'")
     hl.exec_cmd("env LANG=en_US.UTF-8 quickshell --no-duplicate --path /home/sergio/.config/quickshell-idle")
-    hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("awww-daemon")
     hl.exec_cmd("sh -c '[ -x /home/sergio/.local/bin/enquadre ] && exec /home/sergio/.local/bin/enquadre'")
     hl.exec_cmd("syncthing --no-browser")
@@ -344,12 +337,6 @@ hl.window_rule({
     name = "kitty-opacity",
     match = { class = "kitty" },
     opacity = "1.0 1.0",
-})
-
-hl.window_rule({
-    name = "thunar-opacity",
-    match = { class = "thunar" },
-    opacity = "0.95 0.95",
 })
 
 -- Centro de control: ventana flotante centrada.
@@ -439,21 +426,3 @@ hl.window_rule({
     match = { initial_class = "^org\\.mozilla\\.Thunderbird$", initial_title = "^Mozilla Thunderbird$" },
     workspace = "special:mail silent",
 })
-
--- Hyperion shell surfaces: translucent panes lit by whatever is behind them.
-for _, namespace in ipairs({
-    "hyperion-bar",
-    "hyperion-launcher",
-    "hyperion-popover",
-    "hyperion-osd",
-    "hyperion-toast",
-}) do
-    hl.layer_rule({
-        name = "blur-" .. namespace,
-        match = { namespace = namespace },
-        blur = true,
-        -- Only the cards themselves frost; the transparent dismiss layer
-        -- behind a popover must stay clear.
-        ignore_alpha = 0.5,
-    })
-end

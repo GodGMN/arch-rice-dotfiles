@@ -101,7 +101,7 @@ un backend propio y `HYPERION_HOST`.
 
 ## Actualizar o volver atrás
 
-Es una instantánea del 13 de diciembre de 2026. Si ya adaptaste una versión
+Es una instantánea del 15 de diciembre de 2026. Si ya adaptaste una versión
 anterior, revisa el simulacro antes de instalar de nuevo. `--yes` sustituye
 los archivos que figuren en el plan, incluido `hyprland.lua`. Guarda tus
 reglas en `local.lua`. Después, cierra la sesión y vuelve a entrar para que

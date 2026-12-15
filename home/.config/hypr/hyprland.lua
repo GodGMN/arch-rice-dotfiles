@@ -248,12 +248,6 @@ hl.window_rule({
     opacity = "1.0 1.0",
 })
 
-hl.window_rule({
-    name = "thunar-opacity",
-    match = { class = "thunar" },
-    opacity = "0.95 0.95",
-})
-
 -- Anything fullscreen (a game, a video) keeps the screens on and the session
 -- unlocked: Hyprland holds an idle inhibitor while the window is fullscreen,
 -- and quickshell-idle's IdleMonitors respect inhibitors. Needed because gamepad
@@ -264,21 +258,3 @@ hl.window_rule({
     match = { class = ".*" },
     idle_inhibit = "fullscreen",
 })
-
--- Hyperion shell surfaces: translucent panes lit by whatever is behind them.
-for _, namespace in ipairs({
-    "hyperion-bar",
-    "hyperion-launcher",
-    "hyperion-popover",
-    "hyperion-osd",
-    "hyperion-toast",
-}) do
-    hl.layer_rule({
-        name = "blur-" .. namespace,
-        match = { namespace = namespace },
-        blur = true,
-        -- Only the cards themselves frost; the transparent dismiss layer
-        -- behind a popover must stay clear.
-        ignore_alpha = 0.5,
-    })
-end

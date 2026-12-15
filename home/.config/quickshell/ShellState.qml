@@ -366,7 +366,8 @@ Scope {
     }
 
     function setBrightness(percent) {
-        runCommand(["brightnessctl", "set", Math.max(1, percent) + "%"]);
+        if (!hasBacklight) return;
+        runCommand(["brightnessctl", "-c", "backlight", "set", Math.max(1, percent) + "%"]);
         brightnessPercent = percent;
         metricRefreshTimer.restart();
     }
@@ -374,12 +375,13 @@ Scope {
     // Same reasoning as adjustVolume: reflect the step locally instead of
     // waiting on the refresh round-trip.
     function adjustBrightness(action) {
+        if (!hasBacklight) return;
         if (action === "up") {
             brightnessPercent = Math.min(100, brightnessPercent + 5);
-            runCommand(["brightnessctl", "set", "+5%"]);
+            runCommand(["brightnessctl", "-c", "backlight", "set", "+5%"]);
         } else if (action === "down") {
             brightnessPercent = Math.max(0, brightnessPercent - 5);
-            runCommand(["brightnessctl", "set", "5%-"]);
+            runCommand(["brightnessctl", "-c", "backlight", "set", "5%-"]);
         }
         showOsd("Brightness", brightnessPercent + "%", brightnessPercent, Icons.brightness);
         metricRefreshTimer.restart();
@@ -640,7 +642,7 @@ Scope {
 
     function refreshMetrics() {
         if (!volumeProcess.running) volumeProcess.running = true;
-        if (!brightnessProcess.running) brightnessProcess.running = true;
+        if (hasBacklight && !brightnessProcess.running) brightnessProcess.running = true;
         if (!networkProcess.running) networkProcess.running = true;
         cpuStat.reload();
         memoryInfo.reload();
@@ -773,7 +775,7 @@ Scope {
 
     Process {
         id: brightnessProcess
-        command: ["brightnessctl", "-m"]
+        command: ["brightnessctl", "-c", "backlight", "-m"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const percent = parseInt((text.trim().split(",")[3] || "").replace("%", ""));
